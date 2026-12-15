@@ -230,3 +230,7 @@ __marimo__/
 /SARS2_surface_dynamics_hackathon/tables/
 /SARS2_surface_dynamics_hackathon/metadata/
 *.parquet
+
+# Generated analysis outputs (figures and tables; regenerate with analysis/*.py)
+*.png
+*.csv
