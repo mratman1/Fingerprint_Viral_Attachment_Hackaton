@@ -126,12 +126,15 @@ def main() -> None:
         S0, R0, T0 = quiet_build(root, window)
 
     F0 = mf.collapse(S0, R0, T0).set_index("well_id")
-    keep = [f for f in mf.KEEP if f in F0.columns]
-    missing = [f for f in mf.KEEP if f not in F0.columns]
+    # the union of both shipped sets: the compact one is not a subset
+    wanted = list(mf.KEEP) + [f for f in mf.KEEP_COMPACT if f not in mf.KEEP]
+    keep = [f for f in wanted if f in F0.columns]
+    missing = [f for f in wanted if f not in F0.columns]
     if missing:
         print(f"WARNING: {len(missing)} KEEP features absent: {missing}")
     print(f"baseline: {len(S0)} segments, {len(T0)} tracks, {len(F0)} wells, "
-          f"{len(keep)} kept features\n")
+          f"{len(keep)} kept features "
+          f"({len(mf.KEEP)} main + {len(keep)-len(mf.KEEP)} compact-only)\n")
 
     out = {}
     for name, attr, values, how in PERTURB:

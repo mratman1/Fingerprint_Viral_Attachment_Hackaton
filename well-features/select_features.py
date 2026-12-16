@@ -211,6 +211,7 @@ def main() -> None:
     LEVEL_MIN = opt("level-min", 0.8)
     INSTR_MAX = opt("instr-max", 0.6)
     RED_MAX = opt("red-max", 0.9)
+    COMPACT_RED = opt("compact-red-max", 0.75)
     MAX_MISSING = int(opt("max-missing", 0, int))
     outdir = Path(next((a.split("=", 1)[1] for a in args
                         if a.startswith("--outdir=")), RESULTS))
@@ -355,6 +356,18 @@ def main() -> None:
     M["stability"] = [hits[f] / len(combos) for f in feats]
     core = [f for f in kept if M.loc[f, "stability"] == 1.0]
 
+    # ---- the compact set --------------------------------------------------
+    # Same gates, a stricter redundancy threshold.  23 wells cannot support 21
+    # features in a model, so a second, better-conditioned set is shipped
+    # beside the first.  It is NOT a subset: the greedy walk drops a hub and
+    # then admits features the hub would have absorbed, so a tighter threshold
+    # can swap one member of a near-duplicate pair for the other.
+    compact, _, comp_with, comp_rho = select(
+        REL_MIN, RELMOV_MIN, LEVEL_MIN, INSTR_MAX, COMPACT_RED, MAX_MISSING)
+    M["compact"] = [f in set(compact) for f in feats]
+    M["compact_redundant_with"] = [
+        comp_with.get(f, "") if f not in set(compact) else "" for f in feats]
+
     # ---- report -----------------------------------------------------------
     outdir.mkdir(parents=True, exist_ok=True)
     dest = outdir / f"feature_manifest_{window}.csv"
@@ -379,6 +392,15 @@ def main() -> None:
     for f in kept:
         print(f'    "{f}",')
     print(")")
+    print(f"\nKEEP_COMPACT ({len(compact)} features, --red-max {COMPACT_RED}):\n")
+    print("KEEP_COMPACT: tuple[str, ...] = (")
+    for f in compact:
+        print(f'    "{f}",')
+    print(")")
+    extra = [f for f in compact if f not in set(kept)]
+    if extra:
+        print(f"\n  note: the compact set is NOT a subset -- {extra} "
+              f"replace near-duplicates kept in the main set")
     print(f"\n{time.time()-t_start:.1f}s")
 
 

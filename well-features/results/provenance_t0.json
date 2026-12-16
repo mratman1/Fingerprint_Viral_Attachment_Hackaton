@@ -23,11 +23,23 @@
     "seg_alpha_free_mean",
     "seg_mss_free_var"
   ],
+  "features_compact": [
+    "trk_straight_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
+    "rgT_fraclow_T1_mean",
+    "trk_logdur_mean",
+    "seg_logD_free_med",
+    "rgT_logRg_T5_var",
+    "seg_mss_free_mean"
+  ],
   "n_features": 21,
-  "pipeline_id": "e62c3301d2e1",
-  "source_sha256": "e58a51899801c3b2485f15479ce9434779f35778de936cfa01b8a0698d80d149",
+  "n_features_compact": 8,
+  "pipeline_id": "ec42157ccd33",
+  "source_sha256": "3e73c8281b65a448af7935ac57979c11e8a69673c07f5f121f669fc234e055db",
   "tables": {
     "covariates_t0_per_well.csv": 23,
+    "features_t0_compact_per_well.csv": 9,
     "features_t0_per_well.csv": 22,
     "metadata_t0_per_well.csv": 12
   },

@@ -4,7 +4,7 @@
 `select_features.py` decides which candidate observables are measurable at all.
 `check_constants.py` asks whether the kept ones survive the constants the pipeline had to pick.
 
-**What each of the 21 selected features means: [`feature_reference.pdf`](feature_reference.pdf).**
+**What each selected feature means: [`feature_reference.pdf`](feature_reference.pdf).**
 
 The dataset folder is read-only and passed as an argument. Needs Python ≥ 3.10,
 `numpy`, `pandas`, `pyarrow`.
@@ -28,6 +28,7 @@ Output goes to `./results/`; override with `--outdir=PATH`.
 | `--splits=20`, `--seed=0` | select | number of random movie split-halves, and the RNG seed |
 | `--rebuild` | select | ignore the cached unit tables in `./cache/` (git-ignored) |
 | `--rel-min` `--relmov-min` `--level-min` `--instr-max` `--red-max` `--max-missing` | select | the six thresholds below |
+| `--compact-red-max 0.75` | select | redundancy threshold for the second, compact set |
 | `--rebuild` | check | ignore `./cache/` and re-read the spot files |
 
 The selection is frozen as the `KEEP` tuple in `make_features.py`;
@@ -41,10 +42,11 @@ guard: only the first is meant to enter a PCA or a model.
 | file | shape | contents |
 |---|---|---|
 | `results/features_t0_per_well.csv` | 23 × 22 | the 21 selected observables |
+| `results/features_t0_compact_per_well.csv` | 23 × 9 | the 8-feature set, redundancy pruned at 0.75 instead of 0.9 |
 | `results/metadata_t0_per_well.csv` | 23 × 12 | what each well is, plus `cov_logdens` (spots per frame — particle-*frames*) and `cov_logflux` (track starts per mm² per s — particle-*number*) |
 | `results/covariates_t0_per_well.csv` | 23 × 23 | acquisition settings, QC rates, support counts per feature |
-| `results/feature_manifest_t0.csv` | 87 × 13 | every diagnostic behind every verdict, plus `stability` |
-| `results/constant_sensitivity_t0.csv` | 21 × 11 | each kept feature against each perturbed constant |
+| `results/feature_manifest_t0.csv` | 87 × 15 | every diagnostic behind every verdict, plus `stability` and `compact` |
+| `results/constant_sensitivity_t0.csv` | 22 × 11 | each kept feature against each perturbed constant |
 | `results/provenance_t0.json` | — | `pipeline_id`, the value constants and the selected columns behind this run |
 
 The partition is exhaustive, so a column added later cannot silently vanish. Use
@@ -181,7 +183,17 @@ feature value has been computed, so changing one never changes a number in
 the whole selection over a 3 × 3 × 3 × 3 × 3 grid around the defaults (`STAB_GRID`) and
 writes each feature's **`stability`**: the fraction of the 243 settings that keep it.
 
-Kept-set size over the grid is 13–39, and that spread is almost entirely `--red-max`:
+`--red-max` deserves its own curve, since it alone spans 6 to 53 features:
+
+| `--red-max` | 0.60 | 0.70 | 0.75 | 0.80 | 0.85 | **0.90** | 0.95 | 0.99 |
+|---|---|---|---|---|---|---|---|---|
+| features kept | 7 | 6 | 8 | 12 | 13 | **21** | 34 | 53 |
+
+There is a step between 0.85 and 0.90 — a block of features sits at |ρ| ≈ 0.86–0.90
+against something already kept, so 0.90 admits them together. The two sets shipped are
+the 0.90 and 0.75 columns of this table.
+
+Kept-set size over the grid is 13–35, and that spread is almost entirely `--red-max`:
 the other four knobs move the set by at most four features anywhere in range, and
 `--instr-max` moves nothing at all between 0.5 and 0.8 (the largest `instr_rho` in the
 dataset is 0.43). Redundancy is a *compression* dial, not a reliability one.
@@ -251,10 +263,28 @@ byte-identical outputs.
 The unit of analysis is the **well**: n = 23 at t0. Three things follow, and none of
 them is optional.
 
-**p ≈ n.** 21 features on 23 wells. A PCA runs, but at most 22 components are
-non-degenerate and the loadings of the later ones are not estimable. Any classifier or
-regression fitted on all 21 will separate the conditions perfectly and mean nothing.
-Cross-validate by *well*, or stay descriptive.
+**Two feature sets are shipped. Pick deliberately.**
+
+| file | n | pruned at | use it for |
+|---|---|---|---|
+| `features_t0_per_well.csv` | 21 | \|ρ\| > 0.9 | description, PCA, correlation structure |
+| `features_t0_compact_per_well.csv` | 8 | \|ρ\| > 0.75 | anything *fitted* — models, classifiers, tests |
+
+21 features on 23 wells is p ≈ n: a PCA runs, but at most 22 components are
+non-degenerate and the later loadings are not estimable, and any classifier fitted on
+all 21 separates the conditions perfectly and means nothing. The compact 8 are mutually
+correlated at |ρ| ≤ 0.73 (against 0.898 within the 21) and leave a workable ratio: the
+correlation matrix of the 21 is numerically singular (smallest eigenvalue 2.3 × 10⁻⁵,
+condition number 4.7 × 10⁵), that of the 8 is well behaved (0.0325, condition number
+115). They span six distinct axes —
+bound-state mobility, free-state mobility and character, time followed, trajectory
+shape, the low-mobility fraction, and directed-state persistence.
+
+**The compact set is not a subset of the 21.** The pruning is greedy, so a tighter
+threshold can drop a hub and then admit features that hub would have absorbed; here
+`trk_logdur_med` is dropped and `trk_logdur_mean` enters in its place. For the same
+reason the kept-set size is not monotone in `--red-max`: 0.70 gives 6 but 0.75 gives 8.
+`compact` and `compact_redundant_with` in the manifest record both decisions.
 
 **Run it twice, on 21 and on the 12 stable features.** `stability` in the manifest says
 which are which. If the structure you find is in both, the threshold choices did not

@@ -238,6 +238,25 @@ KEEP: tuple[str, ...] = (
     "seg_mss_free_var",
 )
 
+# A second, stricter set: the same quality gates with the redundancy
+# threshold at 0.75 instead of 0.9.  21 features on 23 wells is p ~ n,
+# which no model can be fitted on; these 8 are mutually correlated at
+# |rho| <= 0.73 and leave a workable wells-to-features ratio.  It is NOT
+# a subset of KEEP: the greedy walk drops a hub and then admits features
+# the hub would have absorbed, which here swaps trk_logdur_med for
+# trk_logdur_mean.  Regenerate both with select_features.py.
+COMPACT_RED_MAX = 0.75
+KEEP_COMPACT: tuple[str, ...] = (
+    "trk_straight_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
+    "rgT_fraclow_T1_mean",
+    "trk_logdur_mean",
+    "seg_logD_free_med",
+    "rgT_logRg_T5_var",
+    "seg_mss_free_mean",
+)
+
 
 # ==========================================================================
 # stage 1 -- one pass over the raw spot files
@@ -744,7 +763,8 @@ VALUE_CONSTANTS = ("MIN_SEG_POINTS", "FRAC_DISTINCT_MIN", "RG_LOW_UM",
 
 
 def write_provenance(outdir: Path, window: str, feats: list[str],
-                     want_all: bool, tables: dict[str, list[str]]) -> dict:
+                     want_all: bool, tables: dict[str, list[str]],
+                     compact: list[str] | None = None) -> dict:
     """A sidecar saying which pipeline produced these tables.
 
     Two runs with different constants, or a different KEEP tuple, give
@@ -766,6 +786,8 @@ def write_provenance(outdir: Path, window: str, feats: list[str],
         "columns": "all candidates" if want_all else "selected",
         "n_features": len(feats),
         "features": list(feats),
+        "n_features_compact": len(compact or []),
+        "features_compact": list(compact or []),
         "value_constants": consts,
         "source_sha256": hashlib.sha256(src).hexdigest(),
         "tables": {n: len(c) for n, c in tables.items()},
@@ -806,8 +828,15 @@ def main() -> None:
     cov_cols = ["well_id"] + [c for c in out.columns
                               if c not in meta_cols and c not in cand]
 
+    compact = [c for c in KEEP_COMPACT if c in out.columns]
+    missing_c = [c for c in KEEP_COMPACT if c not in out.columns]
+    if missing_c:
+        sys.exit(f"KEEP_COMPACT names {len(missing_c)} columns this build does "
+                 f"not produce, e.g. {missing_c[:3]} -- rerun select_features.py")
+
     tables = {
         f"features_{window}_per_well.csv": ["well_id"] + feats,
+        f"features_{window}_compact_per_well.csv": ["well_id"] + compact,
         f"metadata_{window}_per_well.csv": meta_cols,
         f"covariates_{window}_per_well.csv": cov_cols,
     }
@@ -815,12 +844,14 @@ def main() -> None:
         out[cols].round(6).to_csv(outdir / name, index=False)
         print(f"  {name:36s} {len(out)} x {len(cols)}")
 
-    prov = write_provenance(outdir, window, feats, want_all, tables)
+    prov = write_provenance(outdir, window, feats, want_all, tables,
+                            compact=compact)
     print(f"  {('provenance_' + window + '.json'):36s} "
           f"pipeline_id {prov['pipeline_id']}")
 
-    print(f"\nwrote 3 tables to {outdir}")
+    print(f"\nwrote {len(tables)} tables to {outdir}")
     print(f"  {len(feats)} features ({'ALL candidates' if want_all else 'selected'}), "
+          f"{len(compact)} compact, "
           f"{len(meta_cols)-1} metadata, {len(cov_cols)-1} covariate/support columns")
     print(f"  {time.time()-t0:.1f}s")
 

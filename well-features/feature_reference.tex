@@ -16,9 +16,10 @@
 \newcommand{\stands}[1]{\par\smallskip{\footnotesize\raggedright
   \textbf{Also stands for:} \texttt{#1}\par}}
 
-\title{\vspace{-1.5cm}The 21 per-well features\\[2pt]
+\title{\vspace{-1.5cm}The per-well features\\[2pt]
   \large SARS-CoV-2 / HCoV-NL63 surface dynamics}
-\author{\normalsize Reference for \co{well-features/results/features\_t0\_per\_well.csv}}
+\author{\normalsize Reference for \co{well-features/results/features\_t0\_per\_well.csv}\\[2pt]
+  \normalsize and \co{features\_t0\_compact\_per\_well.csv}}
 \date{\normalsize\today}
 
 \begin{document}
@@ -301,6 +302,46 @@ unlike \co{seg\_logD\_CI\_mean} its correlation with particle density changes si
 between replicate groups, so the two carry different information.
 \stands{seg\_alpha\_CI\_mean, seg\_alpha\_CI\_med, seg\_mss\_CI\_mean, seg\_mss\_CI\_med, seg\_alpha\_free\_var, trk\_logD\_mean, trk\_logD\_med, rgT\_logRg\_T0p1\_mean, rgT\_logRg\_T0p425\_mean, rgT\_logRg\_T1\_mean}
 
+\newpage
+\section{The two shipped sets}
+
+The 21 features above are pruned at $|\rho|>0.9$ across wells. That is the right
+threshold for \emph{describing} the data, but 21 features on 23 wells is $p\approx n$:
+at most 22 principal components are non-degenerate, the later loadings are not
+estimable, and any classifier fitted on all 21 separates the conditions perfectly and
+means nothing.
+
+So a second file, \co{features\_t0\_compact\_per\_well.csv}, is shipped with the same
+quality gates and the redundancy threshold at $0.75$. Its eight columns are mutually
+correlated at $|\rho|\le0.73$:
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+\co{trk\_straight\_mean} & trajectory shape \\
+\co{run\_rmst\_directed\_T0p4} & directed-state persistence \\
+\co{seg\_logD\_CI\_mean} & bound-state mobility \\
+\co{rgT\_fraclow\_T1\_mean} & size of the low-mobility population \\
+\co{trk\_logdur\_mean} & how long a virion is followed \\
+\co{seg\_logD\_free\_med} & free-state mobility \\
+\co{rgT\_logRg\_T5\_var} & spread of length scale at $5$\,s \\
+\co{seg\_mss\_free\_mean} & free-state motion character \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\textbf{It is not a subset of the 21.} The pruning is greedy --- candidates are walked
+most-reliable-first and dropped against what is already kept --- so a \emph{tighter}
+threshold can discard a hub and then admit features that hub would have absorbed. Here
+\co{trk\_logdur\_med} is dropped at $0.75$ (it correlates $0.838$ with
+\co{trk\_straight\_mean}) and \co{trk\_logdur\_mean} enters in its place. The two are
+the same measurement read with a different centre; see \co{trk\_logdur\_med} above. For
+the same reason the number of features is not monotone in the threshold: $0.70$ yields
+six, $0.75$ yields eight.
+
+Which to use: the 21 for description, PCA and correlation structure; the eight for
+anything \emph{fitted}. The \co{compact} and \co{compact\_redundant\_with} columns of
+the manifest record membership and what absorbed each dropped candidate.
+
 \vspace{1em}
 \rule{\linewidth}{0.4pt}
 
@@ -310,7 +351,7 @@ between replicate groups, so the two carry different information.
 Per-feature diagnostics --- split-half reliability, movie-resampling reliability,
 segment-versus-track weighting consistency, frame-interval correlation, density
 correlation and the redundancy partner --- are in
-\co{results/feature\_manifest\_t0.csv}, one row for each of the 90 candidates. The
+\co{results/feature\_manifest\_t0.csv}, one row for each of the 87 candidates. The
 methods that produced them are in \co{README.md}. Support counts behind every feature
 (segments, runs and tracks per class per well) are in
 \co{results/covariates\_t0\_per\_well.csv}.
