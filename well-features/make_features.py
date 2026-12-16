@@ -26,7 +26,8 @@ are used, and only two:
 
   seg_*   collapsed over the SEGMENTS of the well, split by motion class
   run_*   collapsed over the RUNS of the well: consecutive segments sharing a
-          merged class are ONE run.  Dwell times live here, not in seg_*.
+          merged class are ONE run.  Dwell times live here, not in seg_*, and
+          they are KAPLAN-MEIER, not averages -- 84% of runs are censored.
   br_*    branching probability: given that a run of class A was observed to
           end, the share of those exits that went to class B
   trk_*   collapsed over the TRACKS of the well
@@ -34,6 +35,9 @@ are used, and only two:
           fixed observation time)
 
 For each quantity: mean, median and variance (suffixes _mean / _med / _var).
+The exception is the run_* dwell features: a Kaplan-Meier curve is already a
+well-level estimate, so there is no per-unit value left to take moments of.
+They carry their horizon instead (run_rmst_CI_T5 = RMST out to tau = 5 s).
 Quantities that span decades (D, durations, Rg, speed) are logged FIRST, so
 `_var` is a scale-free spread and `_med` is the log of the median.
 
@@ -62,8 +66,8 @@ WHAT IS DELIBERATELY ABSENT
                        without its T, which is why rgT_* fixes T instead.
   theta                gyration-tensor orientation: circular, so mean and
                        variance are undefined, and it is lab-frame anyway.
-  escape rates k       a rate is 1/<dwell>, and run_logdur_* carries the same
-                       physics WITH a distribution instead of a ratio of sums.
+  escape rates k       a rate is 1/<dwell>, and run_rmst_* carries the same
+                       physics without assuming the dwell is exponential.
                        The rate says only HOW FAST a state is left; br_* says
                        WHERE TO, which is orthogonal information and is kept.
 
@@ -108,6 +112,8 @@ Usage:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 import time
 from pathlib import Path
@@ -144,7 +150,31 @@ FOV_UM2 = 132.5 * 141.7   # field of view, from the recurring spot-coordinate
 SEG_Q = {"logD": True, "alpha": False, "mss": False,
          "logRg": True, "aniso": False}
 
-RUN_Q = {"logdur": True}                  # dwell time in a merged-class run
+# --- dwell time, as survival analysis -------------------------------------
+# A run's duration is NOT a dwell time: 84% of them are right-censored (the
+# track ends, or the state becomes `unclassified`, before any exit is seen),
+# and the censoring is heaviest exactly where particles stay longest.  The
+# mean of observed durations is therefore biased DOWN by an amount that
+# differs between wells, and tracks longer in denser wells, which is the
+# condition.  So the dwell features are Kaplan-Meier instead.
+#
+# The summary is RESTRICTED MEAN SURVIVAL TIME: the area under the KM curve
+# out to a horizon tau, i.e. the expected time spent in the state within the
+# first tau seconds.  The KM median would be the obvious choice but is
+# undefined wherever the curve never reaches 0.5, which here is most wells.
+#
+# tau is per class because the classes live on different timescales and a
+# shared horizon would be either useless for `directed` or unreachable for
+# it.  Each value is the largest round number at which every well still has
+# >= MIN_SUPPORT runs at risk (CI 23, free 34, directed 37 in the thinnest
+# well); check_constants.py perturbs them.  Note what this does NOT do: it
+# does not ask the horizon to be one where the feature separates wells.  A
+# shorter tau for `directed` looks better behaved and is worthless -- no
+# directed run is seen to end before ~0.3 s, because DC-MSS needs several
+# frames to call one, so the curve is flat and the RMST is the horizon
+# itself in every well.
+TRUNC_FRAME = 0           # a track starting at or before this was already running
+RMST_TAU_S = {"CI": 5.0, "free": 2.0, "directed": 0.4}
 
 # `unclassified` NEVER yields a class-resolved measure.  It is not a motion
 # state, it is DC-MSS declining to call one -- overwhelmingly on short, dim,
@@ -185,31 +215,46 @@ RGT_COLS = tuple(f"rgT_logRg_{_tlab(T)}" for T in RG_T_S)
 # --------------------------------------------------------------------------
 # frozen 2026-12-16 from results/feature_manifest_t0.csv
 KEEP: tuple[str, ...] = (
-    "seg_logD_CI_mean",
-    "seg_mss_CI_var",
-    "seg_aniso_CI_med",
-    "seg_logD_free_med",
-    "seg_alpha_free_mean",
-    "seg_mss_free_mean",
-    "seg_mss_free_var",
-    "seg_logRg_free_mean",
-    "seg_logRg_free_med",
-    "run_logdur_CI_med",
-    "run_logdur_free_mean",
-    "run_logdur_free_var",
-    "run_logdur_directed_mean",
-    "run_logdur_directed_med",
-    "run_logdur_directed_var",
-    "trk_logdur_mean",
     "trk_straight_mean",
-    "trk_straight_var",
-    "rgT_logRg_T0p1_med",
-    "rgT_logRg_T1_var",
-    "rgT_logRg_T5_mean",
-    "rgT_logRg_T5_med",
-    "rgT_logRg_T5_var",
-    "trk_fracfree_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
     "rgT_fraclow_T1_mean",
+    "trk_logdur_med",
+    "seg_logD_free_med",
+    "seg_mss_CI_var",
+    "trk_straight_var",
+    "seg_logRg_free_mean",
+    "trk_fracfree_mean",
+    "rgT_logRg_T1_var",
+    "rgT_logRg_T0p1_med",
+    "rgT_logRg_T5_mean",
+    "rgT_logRg_T5_var",
+    "run_rmst_CI_T5",
+    "seg_aniso_CI_med",
+    "rgT_logRg_T5_med",
+    "seg_mss_free_mean",
+    "seg_logRg_free_med",
+    "seg_alpha_free_mean",
+    "seg_mss_free_var",
+)
+
+# A second, stricter set: the same quality gates with the redundancy
+# threshold at 0.75 instead of 0.9.  21 features on 23 wells is p ~ n,
+# which no model can be fitted on; these 8 are mutually correlated at
+# |rho| <= 0.73 and leave a workable wells-to-features ratio.  It is NOT
+# a subset of KEEP: the greedy walk drops a hub and then admits features
+# the hub would have absorbed, which here swaps trk_logdur_med for
+# trk_logdur_mean.  Regenerate both with select_features.py.
+COMPACT_RED_MAX = 0.75
+KEEP_COMPACT: tuple[str, ...] = (
+    "trk_straight_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
+    "rgT_fraclow_T1_mean",
+    "trk_logdur_mean",
+    "seg_logD_free_med",
+    "rgT_logRg_T5_var",
+    "seg_mss_free_mean",
 )
 
 
@@ -376,12 +421,28 @@ def build_units(root: Path, window: str = "t0", limit: int | None = None,
     R = sg.groupby("run_id", sort=True).agg(
         track_id=("track_id", "first"), movie_id=("movie_id", "first"),
         well_id=("well_id", "first"), klass=("klass", "first"),
-        dur=("duration_s", "sum"), n_seg=("klass", "size"))
+        dur=("duration_s", "sum"), n_seg=("klass", "size"),
+        start_frame=("start_frame", "min"))
     # a run that ends the track was never observed to exit: right-censored,
     # so it contributes to the dwell distribution but not to branching.
     R["to"] = np.where(R.track_id.to_numpy() == R.track_id.shift(-1).to_numpy(),
                        R.klass.shift(-1).to_numpy(), None)
     R["logdur"] = np.log10(R.dur.to_numpy(np.float64))
+
+    # ---- survival bookkeeping for the dwell-time estimator ---------------
+    # EVENT: the run was seen to end in a known class.  A run that ends with
+    # its track, or that exits into `unclassified`, is right-CENSORED -- we
+    # stopped watching, we did not watch it leave.
+    R["event"] = R["to"].isin(CLASSES).to_numpy()
+    # LEFT TRUNCATION: a run needs an observed ENTRY to be a dwell time at
+    # all.  The first run of a track has one only if the track began after
+    # the movie did; a track starting at frame TRUNC_FRAME or earlier was
+    # already under way, and its first run is a residual, not a dwell.  Only
+    # 9% of tracks start that early, so this costs ~6% of runs rather than
+    # the ~75% that dropping every first run would.
+    is_first = ~pd.Series(R.track_id.to_numpy()).duplicated().to_numpy()
+    t_start = R.groupby("track_id", sort=False).start_frame.transform("min")
+    R["entry_seen"] = (~is_first) | (t_start.to_numpy() > TRUNC_FRAME)
 
     # ---------------- assemble the segment table --------------------------
     S = pd.DataFrame(seg_rows, columns=[
@@ -436,6 +497,10 @@ def build_units(root: Path, window: str = "t0", limit: int | None = None,
               f"{S.well_id.nunique()} wells; {len(degen)} degenerate tracks dropped")
         print(f"runs observed to exit: {R['to'].notna().sum()} "
               f"({R['to'].notna().mean():.1%}); the rest end with the track")
+        print(f"dwell-time runs (entry observed): {int(R.entry_seen.sum())} "
+              f"({R.entry_seen.mean():.1%}); of those "
+              f"{R.event[R.entry_seen].mean():.1%} seen to exit, the rest "
+              f"right-censored")
         print(f"tracks reaching T=1 s: {n1} ({n1/max(len(T),1):.1%}); "
               f"of those, Rg(1 s) < {RG_LOW_UM*1000:.0f} nm: "
               f"{T['rgT_fraclow_T1'].mean():.1%}")
@@ -449,6 +514,46 @@ def build_units(root: Path, window: str = "t0", limit: int | None = None,
 # ==========================================================================
 # stage 2 -- collapse units to one row per well
 # ==========================================================================
+def km_rmst(dur: np.ndarray, event: np.ndarray,
+            tau: float) -> tuple[float, float]:
+    """Kaplan-Meier restricted mean survival time, and S(tau).
+
+    dur    observed time in the state, seconds
+    event  True if the run was SEEN to end, False if right-censored
+    tau    horizon; the integral is taken over [0, tau]
+
+    Returns (RMST, S(tau)).  RMST is the area under the KM curve, computed
+    as a sum of rectangles between consecutive event times -- S is a step
+    function, so that is exact, not a quadrature.  Censored observations
+    enter only through the risk set, which is the whole point: a run still
+    in the state when the track ends is evidence FOR a long dwell, and
+    averaging its truncated duration as if it were complete is what biases
+    the naive mean.
+
+    With no events, S stays 1 and RMST is tau: "nothing was seen to leave
+    within tau".  That is the correct estimate, not a missing value.
+    """
+    if len(dur) == 0:
+        return np.nan, np.nan
+    order = np.argsort(dur, kind="stable")
+    d, e = dur[order], event[order]
+    # risk set just before each observation, in sorted order
+    times = d[e]                       # event times only
+    if len(times) == 0:
+        return float(tau), 1.0
+    uniq = np.unique(times[times <= tau])
+    s, prev_t, area = 1.0, 0.0, 0.0
+    for t in uniq:
+        at_risk = int(np.count_nonzero(d >= t))
+        n_ev = int(np.count_nonzero((d == t) & e))
+        area += s * (t - prev_t)
+        if at_risk > 0:
+            s *= 1.0 - n_ev / at_risk
+        prev_t = t
+    area += s * (tau - prev_t)         # flat tail out to the horizon
+    return float(area), float(s)
+
+
 def collapse(S: pd.DataFrame, R: pd.DataFrame, T: pd.DataFrame,
              weighting: str = "segment",
              min_support: int = MIN_SUPPORT) -> pd.DataFrame:
@@ -482,17 +587,28 @@ def collapse(S: pd.DataFrame, R: pd.DataFrame, T: pd.DataFrame,
             a.loc[thin, [c for c in a.columns if not c.startswith("n_seg")]] = np.nan
         parts.append(a)
 
-    # ---- run block: dwell time per merged class ---------------------------
-    rq = list(RUN_Q)
-    rbase = R
+    # ---- run block: dwell time per merged class, Kaplan-Meier -------------
+    # Only runs with an observed ENTRY are dwell times; see build_units.
+    rbase = R[R.entry_seen]
     if weighting == "track":
-        rbase = (R.groupby(["well_id", "klass", "track_id"], observed=True)[rq]
-                  .mean().reset_index())
+        # No weighting choice exists for a KM curve, so the level-consistency
+        # check gets the nearest honest analogue: one run per track, which
+        # asks whether tracks contributing many runs are driving the answer.
+        rbase = rbase[~rbase.track_id.duplicated()]
     for cls in CLASSES:
         b = rbase[rbase.klass == cls]
-        a = b.groupby("well_id", observed=True)[rq].agg(MOMS)
-        a.columns = [f"run_{q}_{cls}_{SHORT[m]}" for q, m in a.columns]
-        a[f"n_run_{cls}"] = b.groupby("well_id", observed=True).size()
+        tau = RMST_TAU_S[cls]
+        g = b.groupby("well_id", observed=True)
+        a = pd.DataFrame(index=g.size().index)
+        km = g.apply(lambda d: pd.Series(
+            km_rmst(d.dur.to_numpy(float), d.event.to_numpy(bool), tau),
+            index=["rmst", "surv"]), include_groups=False)
+        # The horizon goes IN THE NAME, as it does for Rg(T): an RMST is
+        # defined relative to tau, so a bare `run_rmst_CI` would be as
+        # meaningless as an Rg with no observation time.
+        a[f"run_rmst_{cls}_{_tlab(tau)}"] = km["rmst"]
+        a[f"run_surv_{cls}_{_tlab(tau)}"] = km["surv"]
+        a[f"n_run_{cls}"] = g.size()
         if min_support:
             thin = a[f"n_run_{cls}"] < min_support
             a.loc[thin, [c for c in a.columns if not c.startswith("n_run")]] = np.nan
@@ -638,6 +754,51 @@ def feature_columns(df: pd.DataFrame) -> list[str]:
             and not c.startswith(("cov_", "n_seg_", "n_run_", "n_exit_", "n_trk"))]
 
 
+# constants that change the VALUES in the tables, as opposed to which
+# columns are selected.  check_constants.py perturbs the first four.
+VALUE_CONSTANTS = ("MIN_SEG_POINTS", "FRAC_DISTINCT_MIN", "RG_LOW_UM",
+                   "MIN_SUPPORT", "SPEED_LAG_S", "RG_T_S", "SIGMA_UM",
+                   "RMST_TAU_S", "TRUNC_FRAME",
+                   "CI_LABELS", "CLASSES", "DESTS", "MOMS")
+
+
+def write_provenance(outdir: Path, window: str, feats: list[str],
+                     want_all: bool, tables: dict[str, list[str]],
+                     compact: list[str] | None = None) -> dict:
+    """A sidecar saying which pipeline produced these tables.
+
+    Two runs with different constants, or a different KEEP tuple, give
+    different numbers under the same file names.  `pipeline_id` is a short
+    hash over this file's source, the value constants and the selected
+    columns, so a stale CSV can be told from a current one by comparing one
+    string.  No timestamp and no absolute path go in, so a rerun on the same
+    dataset reproduces this file byte for byte like the others.
+
+    The id covers this file's whole source, so a comment-only edit bumps it
+    too.  That is the safe direction: a changed id means "re-run and compare",
+    never "the numbers are fine".
+    """
+    src = Path(__file__).resolve().read_bytes()
+    consts = {k: list(v) if isinstance(v, tuple) else v
+              for k, v in ((c, globals()[c]) for c in VALUE_CONSTANTS)}
+    body = {
+        "window": window,
+        "columns": "all candidates" if want_all else "selected",
+        "n_features": len(feats),
+        "features": list(feats),
+        "n_features_compact": len(compact or []),
+        "features_compact": list(compact or []),
+        "value_constants": consts,
+        "source_sha256": hashlib.sha256(src).hexdigest(),
+        "tables": {n: len(c) for n, c in tables.items()},
+    }
+    body["pipeline_id"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+    dest = outdir / f"provenance_{window}.json"
+    dest.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+    return body
+
+
 def main() -> None:
     args = sys.argv[1:]
     root = Path(next((a for a in args if not a.startswith("--")),
@@ -667,8 +828,15 @@ def main() -> None:
     cov_cols = ["well_id"] + [c for c in out.columns
                               if c not in meta_cols and c not in cand]
 
+    compact = [c for c in KEEP_COMPACT if c in out.columns]
+    missing_c = [c for c in KEEP_COMPACT if c not in out.columns]
+    if missing_c:
+        sys.exit(f"KEEP_COMPACT names {len(missing_c)} columns this build does "
+                 f"not produce, e.g. {missing_c[:3]} -- rerun select_features.py")
+
     tables = {
         f"features_{window}_per_well.csv": ["well_id"] + feats,
+        f"features_{window}_compact_per_well.csv": ["well_id"] + compact,
         f"metadata_{window}_per_well.csv": meta_cols,
         f"covariates_{window}_per_well.csv": cov_cols,
     }
@@ -676,8 +844,14 @@ def main() -> None:
         out[cols].round(6).to_csv(outdir / name, index=False)
         print(f"  {name:36s} {len(out)} x {len(cols)}")
 
-    print(f"\nwrote 3 tables to {outdir}")
+    prov = write_provenance(outdir, window, feats, want_all, tables,
+                            compact=compact)
+    print(f"  {('provenance_' + window + '.json'):36s} "
+          f"pipeline_id {prov['pipeline_id']}")
+
+    print(f"\nwrote {len(tables)} tables to {outdir}")
     print(f"  {len(feats)} features ({'ALL candidates' if want_all else 'selected'}), "
+          f"{len(compact)} compact, "
           f"{len(meta_cols)-1} metadata, {len(cov_cols)-1} covariate/support columns")
     print(f"  {time.time()-t0:.1f}s")
 
