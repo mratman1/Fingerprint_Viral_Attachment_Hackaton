@@ -1,0 +1,85 @@
+{
+  "columns": "selected",
+  "features": [
+    "seg_logD_free_med",
+    "trk_logdur_mean",
+    "trk_nseg_mean",
+    "rgT_logRg_T1_mean",
+    "trk_straight_med",
+    "seg_alpha_free_mean",
+    "trk_fracfree_mean",
+    "seg_alpha_CI_med",
+    "trk_logD_var",
+    "seg_alpha_free_var",
+    "trk_fracCI_mean",
+    "run_surv_CI_T2",
+    "rgT_logRg_T1_var",
+    "seg_logRg_free_var",
+    "rgT_logRg_T5_mean",
+    "seg_aniso_CI_med",
+    "seg_aniso_free_mean",
+    "seg_alpha_CI_mean",
+    "seg_aniso_free_med",
+    "trk_fracdir_mean"
+  ],
+  "features_compact": [
+    "seg_logD_free_med",
+    "trk_logdur_mean",
+    "trk_straight_med",
+    "rgT_logRg_T1_med",
+    "seg_alpha_CI_med",
+    "rgT_logRg_T1_var",
+    "rgT_logRg_T5_mean",
+    "trk_fracdir_mean"
+  ],
+  "n_features": 20,
+  "n_features_compact": 8,
+  "pipeline_id": "2815f67ccebf",
+  "source_sha256": "a5900d838f5a264588b633b805d07ec7e852f86922a794ae806b63614443f1e3",
+  "tables": {
+    "covariates_30min_per_well.csv": 23,
+    "features_30min_compact_per_well.csv": 9,
+    "features_30min_per_well.csv": 21,
+    "metadata_30min_per_well.csv": 12
+  },
+  "value_constants": {
+    "CI_LABELS": [
+      "immobile",
+      "confined"
+    ],
+    "CLASSES": [
+      "CI",
+      "free",
+      "directed"
+    ],
+    "DESTS": [
+      "CI",
+      "free",
+      "directed"
+    ],
+    "FRAC_DISTINCT_MIN": 0.1,
+    "MIN_SEG_POINTS": 5,
+    "MIN_SUPPORT": 20,
+    "MOMS": [
+      "mean",
+      "median",
+      "var"
+    ],
+    "RG_LOW_UM": 0.1,
+    "RG_T_S": [
+      0.1,
+      0.425,
+      1.0,
+      5.0
+    ],
+    "RMST_TAU_S": {
+      "CI": 2.0,
+      "directed": 0.5,
+      "free": 2.0
+    },
+    "SIGMA_UM": 0.02,
+    "SPEED_LAG_S": 0.12,
+    "TRUNC_FRAME": 0
+  },
+  "window": "30min"
+}

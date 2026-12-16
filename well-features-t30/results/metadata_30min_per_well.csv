@@ -1,0 +1,13 @@
+well_id,cell_line,virus,variant,virus_state,replicate,well_number,folder,condition,cov_inoculum_uL,cov_logdens,cov_logflux
+Calu3_D1_W1,Calu-3,SARS-CoV-2,Wuhan (ancestral),na,D1,1,Calu3_D1_W1_Wuhan,Wuhan (ancestral),1.0,1.341976,2.181218
+Calu3_D1_W3,Calu-3,HCoV-NL63,NL63,inactive,D1,3,Calu3_D1_W3_NL63-inactive,NL63 inactive,5.0,0.848099,2.068009
+Calu3_D1_W5,Calu-3,HCoV-NL63,NL63,active,D1,5,Calu3_D1_W5_NL63-active,NL63 active,5.0,0.651059,2.201811
+Calu3_D1_W7,Calu-3,SARS-CoV-2,Omicron BA.1,na,D1,7,Calu3_D1_W7_OmicronBA1,Omicron BA.1,5.0,1.303404,2.584178
+Calu3_D2_W1,Calu-3,SARS-CoV-2,Wuhan (ancestral),na,D2,1,Calu3_D2_W1_Wuhan,Wuhan (ancestral),1.0,1.903525,2.527497
+Calu3_D2_W3,Calu-3,HCoV-NL63,NL63,inactive,D2,3,Calu3_D2_W3_NL63-inactive,NL63 inactive,10.0,1.284642,2.338975
+Calu3_D2_W5,Calu-3,HCoV-NL63,NL63,active,D2,5,Calu3_D2_W5_NL63-active,NL63 active,10.0,1.24565,2.402609
+Calu3_D2_W7,Calu-3,SARS-CoV-2,Omicron BA.1,na,D2,7,Calu3_D2_W7_OmicronBA1,Omicron BA.1,2.0,1.472246,2.547475
+LLC_D1_W1,LLC,SARS-CoV-2,Wuhan (ancestral),na,D1,1,LLC_D1_W1_Wuhan,Wuhan (ancestral),,2.202111,2.845287
+LLC_D1_W2,LLC,SARS-CoV-2,Wuhan (ancestral),na,D1,2,LLC_D1_W2_Wuhan,Wuhan (ancestral),,2.130434,2.67434
+LLC_D1_W4,LLC,HCoV-NL63,NL63,active,D1,4,LLC_D1_W4_NL63-active,NL63 active,,1.749216,2.892942
+LLC_D1_W6,LLC,HCoV-NL63,NL63,inactive,D1,6,LLC_D1_W6_NL63-inactive,NL63 inactive,,1.651005,2.766006

@@ -1,0 +1,88 @@
+feature,block,n_missing,level_rho,rel_split,rel_movie,instr_rho,instr_note,rho_density,verdict,redundant_with,max_abs_rho_kept,stability,compact,compact_redundant_with
+seg_logD_CI_mean,seg,0,0.8182,0.9196,0.9469,,no usable group (0 too narrow),,redundant,trk_nseg_mean,0.965,0.2222,False,seg_logD_free_med
+seg_logD_CI_med,seg,0,0.4755,0.9231,0.9602,,no usable group (0 too narrow),,weighting-sensitive,,,0.0,False,
+seg_logD_CI_var,seg,0,0.3916,0.6993,0.7698,,no usable group (0 too narrow),,weighting-sensitive,,,0.0,False,
+seg_alpha_CI_mean,seg,0,0.9441,0.6713,0.9117,,no usable group (0 too narrow),,KEEP,run_surv_CI_T2,0.8462,1.0,False,seg_alpha_CI_med
+seg_alpha_CI_med,seg,0,0.8392,0.8497,0.9132,,no usable group (0 too narrow),,KEEP,trk_straight_med,0.4755,0.6667,True,
+seg_alpha_CI_var,seg,0,0.8252,0.5944,0.7107,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.9021,0.1481,False,rgT_logRg_T1_med
+seg_mss_CI_mean,seg,0,0.8322,0.6678,0.9215,,no usable group (0 too narrow),,redundant,seg_alpha_CI_mean,0.9091,0.2222,False,seg_alpha_CI_med
+seg_mss_CI_med,seg,0,0.8741,0.7762,0.917,,no usable group (0 too narrow),,redundant,seg_alpha_CI_med,0.965,0.3333,False,seg_alpha_CI_med
+seg_mss_CI_var,seg,0,0.6014,0.5944,0.7646,,no usable group (0 too narrow),,weighting-sensitive,,,0.0,False,
+seg_logRg_CI_mean,seg,0,0.7273,0.8951,0.9368,,no usable group (0 too narrow),,weighting-sensitive,,,0.0,False,
+seg_logRg_CI_med,seg,0,0.4266,0.951,0.9506,,no usable group (0 too narrow),,weighting-sensitive,,,0.0,False,
+seg_logRg_CI_var,seg,0,0.7063,0.7797,0.805,,no usable group (0 too narrow),,weighting-sensitive,,,0.0,False,
+seg_aniso_CI_mean,seg,0,0.8042,0.6189,0.737,,no usable group (0 too narrow),,redundant,seg_aniso_CI_med,0.986,0.0,False,seg_alpha_CI_med
+seg_aniso_CI_med,seg,0,0.8182,0.7168,0.8156,,no usable group (0 too narrow),,KEEP,seg_alpha_CI_med,0.7552,0.6667,False,seg_alpha_CI_med
+seg_aniso_CI_var,seg,0,0.4126,0.3147,0.1171,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_logD_free_mean,seg,0,0.986,0.9371,0.9607,,no usable group (0 too narrow),,redundant,seg_logD_free_med,0.993,0.0,False,seg_logD_free_med
+seg_logD_free_med,seg,0,0.986,0.958,0.9456,,no usable group (0 too narrow),,KEEP,,0.0,1.0,True,
+seg_logD_free_var,seg,0,0.951,0.7972,0.8582,,no usable group (0 too narrow),,redundant,seg_logD_free_med,0.9091,0.3333,False,seg_logD_free_med
+seg_alpha_free_mean,seg,0,1.0,0.9056,0.8972,,no usable group (0 too narrow),,KEEP,seg_logD_free_med,0.8112,1.0,False,seg_logD_free_med
+seg_alpha_free_med,seg,0,0.979,0.8881,0.8896,,no usable group (0 too narrow),,redundant,seg_alpha_free_mean,1.0,0.0,False,seg_logD_free_med
+seg_alpha_free_var,seg,0,0.965,0.8182,0.7698,,no usable group (0 too narrow),,KEEP,rgT_logRg_T1_mean,0.8392,1.0,False,seg_logD_free_med
+seg_mss_free_mean,seg,0,0.979,0.8042,0.8404,,no usable group (0 too narrow),,redundant,seg_alpha_free_mean,0.986,0.0,False,seg_logD_free_med
+seg_mss_free_med,seg,0,0.986,0.7972,0.8192,,no usable group (0 too narrow),,redundant,seg_alpha_free_mean,0.972,0.0,False,seg_logD_free_med
+seg_mss_free_var,seg,0,0.8811,0.5035,0.4649,,no usable group (0 too narrow),,unreliable (movie resampling),,,0.2222,False,
+seg_logRg_free_mean,seg,0,0.986,0.9056,0.9582,,no usable group (0 too narrow),,redundant,seg_logD_free_med,0.9371,0.0,False,seg_logD_free_med
+seg_logRg_free_med,seg,0,0.993,0.958,0.9502,,no usable group (0 too narrow),,redundant,seg_logD_free_med,0.9231,0.3333,False,seg_logD_free_med
+seg_logRg_free_var,seg,0,0.9161,0.7273,0.7988,,no usable group (0 too narrow),,KEEP,trk_nseg_mean,0.8601,0.6667,False,seg_logD_free_med
+seg_aniso_free_mean,seg,0,0.965,0.6993,0.841,,no usable group (0 too narrow),,KEEP,rgT_logRg_T1_mean,0.8951,0.6667,False,seg_logD_free_med
+seg_aniso_free_med,seg,0,0.986,0.6329,0.8437,,no usable group (0 too narrow),,KEEP,seg_aniso_free_mean,0.8601,1.0,False,seg_logD_free_med
+seg_aniso_free_var,seg,0,0.958,0.2552,0.2407,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_logD_directed_mean,seg,5,1.0,0.8811,0.8813,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+seg_logD_directed_med,seg,5,0.8929,0.7762,0.7891,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+seg_logD_directed_var,seg,5,0.9643,0.657,0.8619,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+seg_alpha_directed_mean,seg,5,0.9643,0.3986,0.4538,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_alpha_directed_med,seg,5,1.0,0.521,0.4859,,no usable group (0 too narrow),,unreliable (movie resampling),,,0.0,False,
+seg_alpha_directed_var,seg,5,0.9643,-0.0788,0.0,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_mss_directed_mean,seg,5,1.0,0.1259,0.0,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_mss_directed_med,seg,5,0.8929,0.0699,0.0,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_mss_directed_var,seg,5,0.8929,0.0803,0.0186,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_logRg_directed_mean,seg,5,1.0,0.8392,0.8796,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+seg_logRg_directed_med,seg,5,1.0,0.7867,0.8176,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+seg_logRg_directed_var,seg,5,0.9643,0.3094,0.797,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_aniso_directed_mean,seg,5,1.0,0.1678,0.0,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_aniso_directed_med,seg,5,0.9643,0.2308,0.0872,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+seg_aniso_directed_var,seg,5,0.9643,0.1636,0.2456,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+run_rmst_CI_T2,run,0,0.9231,0.7098,0.8299,,no usable group (0 too narrow),,redundant,run_surv_CI_T2,0.972,0.0,False,trk_straight_med
+run_surv_CI_T2,run,0,0.9301,0.7832,0.8101,,no usable group (0 too narrow),,KEEP,trk_straight_med,0.7692,1.0,False,trk_straight_med
+run_rmst_free_T2,run,0,0.993,0.8077,0.9024,,no usable group (0 too narrow),,redundant,seg_alpha_free_var,0.951,0.0,False,seg_logD_free_med
+run_surv_free_T2,run,0,0.965,0.8531,0.9395,,no usable group (0 too narrow),,redundant,seg_alpha_free_mean,0.9231,0.3333,False,seg_logD_free_med
+run_rmst_directed_T0p5,run,5,,0.6596,0.7944,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+run_surv_directed_T0p5,run,5,,0.5035,0.7435,,no usable group (0 too narrow),,sparse (missing wells),,,0.0,False,
+br_CI_to_free_mean,br,1,0.7094,0.048,0.0,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+br_CI_to_directed_mean,br,1,0.7094,0.048,0.0,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+br_free_to_CI_mean,br,0,0.972,0.3468,0.611,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+br_free_to_directed_mean,br,0,0.972,0.3468,0.611,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+br_directed_to_CI_mean,br,7,1.0,0.1259,0.1771,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+br_directed_to_free_mean,br,7,1.0,0.1259,0.1771,,no usable group (0 too narrow),,unreliable (split-half),,,0.0,False,
+trk_logD_mean,trk,0,1.0,0.8881,0.9501,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.972,0.0,False,rgT_logRg_T1_med
+trk_logD_med,trk,0,1.0,0.8182,0.9239,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.958,0.0,False,rgT_logRg_T1_med
+trk_logD_var,trk,0,1.0,0.8392,0.8976,,no usable group (0 too narrow),,KEEP,trk_logdur_mean,0.8392,1.0,False,trk_logdur_mean
+trk_logdur_mean,trk,0,1.0,0.951,0.9593,,no usable group (0 too narrow),,KEEP,seg_logD_free_med,0.4056,1.0,True,
+trk_logdur_med,trk,0,1.0,0.9231,0.9409,,no usable group (0 too narrow),,redundant,trk_logdur_mean,0.972,0.0,False,trk_logdur_mean
+trk_logdur_var,trk,0,1.0,0.9196,0.9545,,no usable group (0 too narrow),,redundant,trk_nseg_mean,0.958,0.0,False,seg_logD_free_med
+trk_logspeed_mean,trk,0,1.0,0.8776,0.9424,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.9441,0.3333,False,rgT_logRg_T1_med
+trk_logspeed_med,trk,0,1.0,0.8147,0.9213,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.9441,0.3333,False,rgT_logRg_T1_med
+trk_logspeed_var,trk,0,1.0,0.7517,0.8552,,no usable group (0 too narrow),,redundant,trk_logD_var,0.965,0.0,False,trk_logdur_mean
+trk_straight_mean,trk,0,1.0,0.8776,0.8926,,no usable group (0 too narrow),,redundant,trk_straight_med,0.9441,0.3333,False,trk_straight_med
+trk_straight_med,trk,0,1.0,0.9161,0.9466,,no usable group (0 too narrow),,KEEP,trk_logdur_mean,0.5315,1.0,True,
+trk_straight_var,trk,0,1.0,0.4965,0.5337,,no usable group (0 too narrow),,unreliable (split-half),,,0.0741,False,
+rgT_logRg_T0p1_mean,rgT,0,1.0,0.8741,0.9434,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.9441,0.0,False,seg_logD_free_med
+rgT_logRg_T0p1_med,rgT,0,1.0,0.8007,0.9247,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.951,0.0,False,rgT_logRg_T1_med
+rgT_logRg_T0p1_var,rgT,0,1.0,0.8392,0.9088,,no usable group (0 too narrow),,redundant,trk_logD_var,0.986,0.0,False,trk_logdur_mean
+rgT_logRg_T0p425_mean,rgT,0,1.0,0.8951,0.9424,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.965,0.0,False,rgT_logRg_T1_med
+rgT_logRg_T0p425_med,rgT,0,1.0,0.8392,0.9201,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.993,0.0,False,rgT_logRg_T1_med
+rgT_logRg_T0p425_var,rgT,0,1.0,0.7727,0.8469,,no usable group (0 too narrow),,redundant,trk_logD_var,0.972,0.0,False,trk_logdur_mean
+rgT_logRg_T1_mean,rgT,0,1.0,0.9371,0.9607,,no usable group (0 too narrow),,KEEP,seg_logD_free_med,0.7972,1.0,False,seg_logD_free_med
+rgT_logRg_T1_med,rgT,0,1.0,0.9126,0.9505,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.9441,0.3333,True,
+rgT_logRg_T1_var,rgT,0,1.0,0.7448,0.7842,,no usable group (0 too narrow),,KEEP,trk_logdur_mean,0.6224,1.0,True,
+rgT_logRg_T5_mean,rgT,0,1.0,0.7273,0.821,,no usable group (0 too narrow),,KEEP,seg_alpha_free_mean,0.4476,1.0,True,
+rgT_logRg_T5_med,rgT,0,1.0,0.4336,0.7024,,no usable group (0 too narrow),,unreliable (split-half),,,0.3333,False,
+rgT_logRg_T5_var,rgT,0,1.0,0.458,0.9011,,no usable group (0 too narrow),,unreliable (split-half),,,0.3333,False,
+trk_nseg_mean,trk,0,1.0,0.9476,0.947,,no usable group (0 too narrow),,KEEP,seg_logD_free_med,0.8531,0.6667,False,seg_logD_free_med
+trk_srate_mean,trk,0,1.0,0.9441,0.9845,,no usable group (0 too narrow),,redundant,trk_logdur_mean,0.9091,0.3333,False,trk_logdur_mean
+trk_fracCI_mean,trk,0,1.0,0.8042,0.9171,,no usable group (0 too narrow),,KEEP,trk_fracfree_mean,0.8462,1.0,False,rgT_logRg_T1_med
+trk_fracfree_mean,trk,0,1.0,0.8566,0.9134,,no usable group (0 too narrow),,KEEP,rgT_logRg_T1_mean,0.8531,0.6667,False,rgT_logRg_T1_med
+trk_fracdir_mean,trk,0,1.0,0.5175,0.7747,,no usable group (0 too narrow),,KEEP,trk_fracfree_mean,0.8182,0.6667,True,
+rgT_fraclow_T1_mean,rgT,0,1.0,0.8916,0.9513,,no usable group (0 too narrow),,redundant,rgT_logRg_T1_mean,0.958,0.0,False,rgT_logRg_T1_med
