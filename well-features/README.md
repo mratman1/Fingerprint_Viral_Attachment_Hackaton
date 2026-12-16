@@ -4,7 +4,7 @@
 `select_features.py` decides which candidate observables are measurable at all.
 `check_constants.py` asks whether the kept ones survive the constants the pipeline had to pick.
 
-**What each of the 25 selected features means: [`feature_reference.pdf`](feature_reference.pdf).**
+**What each of the 21 selected features means: [`feature_reference.pdf`](feature_reference.pdf).**
 
 The dataset folder is read-only and passed as an argument. Needs Python ≥ 3.10,
 `numpy`, `pandas`, `pyarrow`.
@@ -23,7 +23,7 @@ Output goes to `./results/`; override with `--outdir=PATH`.
 | flag | script | meaning |
 |---|---|---|
 | `--window=t0` | all three | acquisition window. Default `t0`. |
-| `--all` | make | write all 90 candidates, not the 25 selected |
+| `--all` | make | write all 87 candidates, not the 21 selected |
 | `--movies=N` | make | debug: first N movies only |
 | `--splits=20`, `--seed=0` | select | number of random movie split-halves, and the RNG seed |
 | `--rebuild` | select | ignore the cached unit tables in `./cache/` (git-ignored) |
@@ -40,11 +40,11 @@ guard: only the first is meant to enter a PCA or a model.
 
 | file | shape | contents |
 |---|---|---|
-| `results/features_t0_per_well.csv` | 23 × 26 | the 25 selected observables |
+| `results/features_t0_per_well.csv` | 23 × 22 | the 21 selected observables |
 | `results/metadata_t0_per_well.csv` | 23 × 12 | what each well is, plus `cov_logdens` (spots per frame — particle-*frames*) and `cov_logflux` (track starts per mm² per s — particle-*number*) |
 | `results/covariates_t0_per_well.csv` | 23 × 23 | acquisition settings, QC rates, support counts per feature |
-| `results/feature_manifest_t0.csv` | 90 × 13 | every diagnostic behind every verdict, plus `stability` |
-| `results/constant_sensitivity_t0.csv` | 25 × 8 | each kept feature against each perturbed constant |
+| `results/feature_manifest_t0.csv` | 87 × 13 | every diagnostic behind every verdict, plus `stability` |
+| `results/constant_sensitivity_t0.csv` | 21 × 11 | each kept feature against each perturbed constant |
 | `results/provenance_t0.json` | — | `pipeline_id`, the value constants and the selected columns behind this run |
 
 The partition is exhaustive, so a column added later cannot silently vanish. Use
@@ -59,10 +59,13 @@ NL63-active with NL63-inactive.
 The data are nested: **well** (23) → **movie** (223) → **track** (73 617) → **segment**
 (152 646), at t0. Every feature collapses a well's **tracks** or **segments** into
 **mean, median and variance**. Quantities spanning decades are logged first, so `_var`
-is a scale-free spread; near-binary quantities get a mean only. Naming, units, classes
-and block-level caveats: [`feature_reference.pdf`](feature_reference.pdf).
+is a scale-free spread; near-binary quantities get a mean only. The dwell features are
+the exception — a Kaplan–Meier curve is already a well-level estimate, so there is no
+per-unit value left to take moments of, and they carry their horizon instead
+(`run_rmst_CI_T5`). Naming, units, classes and block-level caveats:
+[`feature_reference.pdf`](feature_reference.pdf).
 
-Four conventions shape what is computed:
+Five conventions shape what is computed:
 
 - **`unclassified` yields no class-resolved measure** — it is not a motion state but
   DC-MSS declining to name one. Those segments still feed global, track-level
@@ -74,6 +77,20 @@ Four conventions shape what is computed:
 - **Transitions are competing risks.** A run ending with its track, or exiting into
   `unclassified`, is censored rather than a destination; both rates are in the covariate
   table.
+- **Dwell times are Kaplan–Meier, not averages.** Only 20 % of runs are seen to end, and
+  the censoring is heaviest where particles stay longest, so a mean of observed
+  durations is biased down by an amount that differs between wells — and tracks are
+  longer in denser wells, which is the condition. The summary is the **restricted mean
+  survival time**: the area under the KM curve out to a horizon τ, i.e. the expected
+  time in the state within the first τ seconds. The KM *median* would be the obvious
+  choice and is undefined in most wells, because the curve never reaches 0.5. A run also
+  needs an observed **entry** to be a dwell at all, so a track already running at frame
+  0 contributes no first run (5.8 % of runs, not the 75 % that dropping every first run
+  would cost). The correction is not cosmetic: naive and KM dwell rank the wells at
+  ρ = −0.11 (C+I) and ρ = +0.04 (free), and the naive version's ρ = +0.88 correlation
+  with density falls to −0.09. What KM assumes in exchange is that censoring is
+  independent of the dwell process; here censoring is mostly the track ending, which is
+  not obviously independent, so the bias is reduced rather than provably removed.
 - **R_g is taken at fixed observation time**, converted to frames per movie as
   `n = round(T/Δt)`, so a spread in frame interval is not a spread in observation time.
 
@@ -169,14 +186,14 @@ the other four knobs move the set by at most four features anywhere in range, an
 `--instr-max` moves nothing at all between 0.5 and 0.8 (the largest `instr_rho` in the
 dataset is 0.43). Redundancy is a *compression* dial, not a reliability one.
 
-**13 of the 25 have `stability` = 1.00** — kept under every setting. Four are weak:
+**12 of the 21 have `stability` = 1.00** — kept under every setting. Three are weak:
 `seg_mss_free_var` (0.20) and `seg_alpha_free_mean` (0.30), which clear three gates by
-under 0.05 and are genuinely marginal measurements; and `run_logdur_CI_med` (0.33) and
-`rgT_logRg_T0p1_med` (0.33), which are reliable (`rel_split` 0.81 and 0.78) but sit at
-|ρ| ≈ 0.88–0.89 against a kept feature, so survive only because `--red-max` is 0.9.
-In that second case the greedy pick between near-duplicates turns on a third-decimal
-difference in `rel_split`; the pair is interchangeable, not the survivor superior.
-**A PCA run on the 13 stable features as well as on all 25 is the honest check.**
+under 0.05 and are genuinely marginal measurements; and `rgT_logRg_T0p1_med` (0.33),
+which is reliable (`rel_split` 0.78) but sits at |ρ| ≈ 0.89 against a kept feature, so
+survives only because `--red-max` is 0.9. In that second case the greedy pick between
+near-duplicates turns on a third-decimal difference in `rel_split`; the pair is
+interchangeable, not the survivor superior.
+**A PCA run on the 12 stable features as well as on all 21 is the honest check.**
 
 **The constants in `make_features.py` decide the values.** These matter more, because
 no downstream re-analysis can undo them. `check_constants.py` recomputes every kept
@@ -184,14 +201,17 @@ feature with each perturbed and reports Spearman across the 23 wells against the
 shipped values — the features are used only comparatively, so the question is whether
 the wells keep their order, not whether the numbers move.
 
-| constant | default | perturbed to | min ρ over the 25 features |
+| constant | default | perturbed to | min ρ over the 21 features |
 |---|---|---|---|
 | `MIN_SEG_POINTS` | 5 | 4, 6 | 1.000 |
 | `FRAC_DISTINCT_MIN` | 0.10 | 0.08, 0.15 | 0.998 |
 | `RG_LOW_UM` | 0.10 µm | 0.08, 0.12 | 0.989 |
 | `MIN_SUPPORT` | 20 | 40, 60 | 1.000 |
+| `TRUNC_FRAME` | 0 | 2 | 0.997 |
+| `RMST_TAU_S` | 5 / 2 / 0.4 s | 2.5/1/0.35 and 10/4/0.6 | 0.947 ↓, **0.840** ↑ |
 
-Nothing falls below 0.95. Two readings are worth separating:
+Only the horizons move anything, and that is not a flaw — see below. Two other readings
+are worth separating:
 
 - `MIN_SEG_POINTS` is robust for an uninteresting reason — the cut does not bite.
   DC-MSS almost never emits segments that short (4 → 6 changes the segment count by
@@ -201,6 +221,19 @@ Nothing falls below 0.95. Two readings are worth separating:
   ρ ≥ 0.99. Rg(1 s) is strongly bimodal (p25 = 89 nm, p50 = 517 nm), so anywhere in
   that range the cut falls in the sparse valley between two populations and individual
   tracks barely change side. The 100 nm figure is a label, not a tuned parameter.
+
+- `RMST_TAU_S` is **not** a label, and the table says so. An RMST is defined relative to
+  its horizon, so changing τ changes the quantity rather than perturbing it — which is
+  why τ is in the column name, exactly as the observation time is for `rgT_*`. The
+  comparison is made positional (`run_rmst_CI_T2p5` is matched to `run_rmst_CI_T5`) so
+  the table answers "what if we had picked another horizon". `run_rmst_CI_T5` is fairly
+  robust (ρ = 0.989 at 2.5 s, 0.947 at 10 s); `run_rmst_directed_T0p4` reorders the
+  wells at ρ = 0.840 when stretched to 0.6 s, and at 0.35 s it is **not estimable at
+  all** — no directed run in any well is ever seen to end that early, so the survival
+  curve is flat and the RMST equals τ in every well. 0.4 s is therefore close to the
+  earliest horizon at which that feature exists, and the upper end is set by the
+  thinnest well running out of runs at risk. The horizons are not free parameters: each
+  is the largest round value at which every well still has ≥ `MIN_SUPPORT` at risk.
 
 Three things are deliberately not perturbed. `SPEED_LAG_S` reaches nothing — no speed
 feature survived selection. Changing `RG_T_S` does not perturb these features, it
@@ -218,14 +251,14 @@ byte-identical outputs.
 The unit of analysis is the **well**: n = 23 at t0. Three things follow, and none of
 them is optional.
 
-**p > n.** 25 features on 23 wells. A PCA runs, but at most 22 components are
+**p ≈ n.** 21 features on 23 wells. A PCA runs, but at most 22 components are
 non-degenerate and the loadings of the later ones are not estimable. Any classifier or
-regression fitted on all 25 will separate the conditions perfectly and mean nothing.
+regression fitted on all 21 will separate the conditions perfectly and mean nothing.
 Cross-validate by *well*, or stay descriptive.
 
-**Run it twice, on 25 and on the 13 stable features.** `stability` in the manifest says
+**Run it twice, on 21 and on the 12 stable features.** `stability` in the manifest says
 which are which. If the structure you find is in both, the threshold choices did not
-make it. If it is only in the 25, say so.
+make it. If it is only in the 21, say so.
 
 **Density is a mediator, not a nuisance.** `cov_logdens` in the metadata table tracks
 condition closely — Wuhan reaches ~4.5× the spots per frame of the other conditions at a

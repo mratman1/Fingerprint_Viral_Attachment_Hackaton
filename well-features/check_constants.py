@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import re
 import sys
 import time
 from pathlib import Path
@@ -55,7 +56,14 @@ PERTURB = [
     ("MIN_SEG_POINTS",       "MIN_SEG_POINTS",    (4, 6),       "RAW"),
     ("FRAC_DISTINCT_MIN",    "FRAC_DISTINCT_MIN", (0.08, 0.15), "RAW"),
     ("RG_LOW_UM",            "RG_LOW_UM",         (0.08, 0.12), "trk"),
-    ("MIN_SUPPORT",          "MIN_SUPPORT",       (40, 60),     "collapse"),
+    ("MIN_SUPPORT",          "MIN_SUPPORT",       (40, 60),     "support"),
+    # the horizons, halved and doubled.  Both ends stay inside what the data
+    # support: at 2x CI the thinnest well still has runs at risk, and at
+    # 0.5x `directed` still sees exits (below ~0.3 s it would not).
+    ("RMST_TAU_S",           "RMST_TAU_S",
+     ({"CI": 2.5, "free": 1.0, "directed": 0.35},
+      {"CI": 10.0, "free": 4.0, "directed": 0.6}),             "recollapse"),
+    ("TRUNC_FRAME",          "TRUNC_FRAME",       (2,),         "RAW"),
 ]
 RHO_WARN = 0.95
 
@@ -71,6 +79,22 @@ def spearman(a, b) -> float:
     if ra.std() == 0 or rb.std() == 0:
         return np.nan
     return float(np.corrcoef(ra, rb)[0, 1])
+
+
+def rename_to_baseline(cols, base_cols) -> dict:
+    """Map run_rmst_CI_T2p5 -> run_rmst_CI_T5, i.e. onto the shipped name."""
+    pat = re.compile(r"(run_(?:rmst|surv)_[A-Za-z]+)_T[0-9p]+$")
+    stem = {}
+    for b in base_cols:
+        m = pat.match(b)
+        if m:
+            stem[m.group(1)] = b
+    out = {}
+    for c in cols:
+        m = pat.match(c)
+        if m and m.group(1) in stem and c != stem[m.group(1)]:
+            out[c] = stem[m.group(1)]
+    return out
 
 
 def quiet_build(root: Path, window: str):
@@ -113,7 +137,8 @@ def main() -> None:
     for name, attr, values, how in PERTURB:
         old = getattr(mf, attr)
         for v in values:
-            label = f"{name}={v}"
+            label = (f"{name}={'/'.join(str(v[c]) for c in mf.CLASSES)}"
+                     if isinstance(v, dict) else f"{name}={v}")
             t = time.time()
             setattr(mf, attr, v)
             try:
@@ -130,8 +155,16 @@ def main() -> None:
                         T["rgT_logRg_T1"] < np.log10(v)).astype(float)
                     T.loc[T["rgT_logRg_T1"].isna(), "rgT_fraclow_T1"] = np.nan
                     F = mf.collapse(S0, R0, T)
-                else:
+                elif how == "support":
                     F = mf.collapse(S0, R0, T0, min_support=v)
+                else:                       # module constant read by collapse
+                    F = mf.collapse(S0, R0, T0)
+                    # The horizon is IN the column name, so a different tau
+                    # yields differently-named columns.  Rename them back so
+                    # the comparison is positional: "what if we had picked
+                    # another tau", not "is this column missing".
+                    F = F.rename(columns=rename_to_baseline(F.columns,
+                                                            F0.columns))
             finally:
                 setattr(mf, attr, old)
             F = F.set_index("well_id").reindex(F0.index)

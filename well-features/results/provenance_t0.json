@@ -1,38 +1,34 @@
 {
   "columns": "selected",
   "features": [
-    "seg_logD_CI_mean",
-    "seg_mss_CI_var",
-    "seg_aniso_CI_med",
-    "seg_logD_free_med",
-    "seg_alpha_free_mean",
-    "seg_mss_free_mean",
-    "seg_mss_free_var",
-    "seg_logRg_free_mean",
-    "seg_logRg_free_med",
-    "run_logdur_CI_med",
-    "run_logdur_free_mean",
-    "run_logdur_free_var",
-    "run_logdur_directed_mean",
-    "run_logdur_directed_med",
-    "run_logdur_directed_var",
-    "trk_logdur_mean",
     "trk_straight_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
+    "rgT_fraclow_T1_mean",
+    "trk_logdur_med",
+    "seg_logD_free_med",
+    "seg_mss_CI_var",
     "trk_straight_var",
-    "rgT_logRg_T0p1_med",
-    "rgT_logRg_T1_var",
-    "rgT_logRg_T5_mean",
-    "rgT_logRg_T5_med",
-    "rgT_logRg_T5_var",
+    "seg_logRg_free_mean",
     "trk_fracfree_mean",
-    "rgT_fraclow_T1_mean"
+    "rgT_logRg_T1_var",
+    "rgT_logRg_T0p1_med",
+    "rgT_logRg_T5_mean",
+    "rgT_logRg_T5_var",
+    "run_rmst_CI_T5",
+    "seg_aniso_CI_med",
+    "rgT_logRg_T5_med",
+    "seg_mss_free_mean",
+    "seg_logRg_free_med",
+    "seg_alpha_free_mean",
+    "seg_mss_free_var"
   ],
-  "n_features": 25,
-  "pipeline_id": "2592c1dfd6b6",
-  "source_sha256": "212a6d8f2418268b5743aa072beb54206545c7a37c59a8fd54a47a8b68ff3bb0",
+  "n_features": 21,
+  "pipeline_id": "e62c3301d2e1",
+  "source_sha256": "e58a51899801c3b2485f15479ce9434779f35778de936cfa01b8a0698d80d149",
   "tables": {
     "covariates_t0_per_well.csv": 23,
-    "features_t0_per_well.csv": 26,
+    "features_t0_per_well.csv": 22,
     "metadata_t0_per_well.csv": 12
   },
   "value_constants": {
@@ -65,8 +61,14 @@
       1.0,
       5.0
     ],
+    "RMST_TAU_S": {
+      "CI": 5.0,
+      "directed": 0.4,
+      "free": 2.0
+    },
     "SIGMA_UM": 0.02,
-    "SPEED_LAG_S": 0.12
+    "SPEED_LAG_S": 0.12,
+    "TRUNC_FRAME": 0
   },
   "window": "t0"
 }

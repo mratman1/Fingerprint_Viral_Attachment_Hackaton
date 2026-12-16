@@ -16,7 +16,7 @@
 \newcommand{\stands}[1]{\par\smallskip{\footnotesize\raggedright
   \textbf{Also stands for:} \texttt{#1}\par}}
 
-\title{\vspace{-1.5cm}The 25 per-well features\\[2pt]
+\title{\vspace{-1.5cm}The 21 per-well features\\[2pt]
   \large SARS-CoV-2 / HCoV-NL63 surface dynamics}
 \author{\normalsize Reference for \co{well-features/results/features\_t0\_per\_well.csv}}
 \date{\normalsize\today}
@@ -44,7 +44,10 @@ Every column is \co{<block>\_<quantity>[\_<class>]\_<moment>}.
 project convention), \co{free}, or \co{directed}. \emph{Unclassified} never forms a class.
 
 \textbf{Moment} is \co{\_mean}, \co{\_med} (median) or \co{\_var} (variance), taken over
-the units named above, within one well.
+the units named above, within one well. The \co{run\_} dwell features are the one
+exception: a Kaplan--Meier curve is already a well-level estimate, so no per-unit value
+survives to take a moment of. They carry a \textbf{horizon} instead --- \co{\_T5} means
+$\tau=5$\,s --- exactly as the \co{rgT\_} block carries its observation time.
 
 \textbf{Quantities whose name starts with \co{log}} are transformed to $\log_{10}$
 \emph{before} the moment is taken. So \co{\_med} is the log of the median, and \co{\_var}
@@ -57,6 +60,8 @@ require the fourth moment to be stable.
 \co{logD} & $\log_{10}$ of a diffusion coefficient, in $\log_{10}(\mu\mathrm{m}^2/\mathrm{s})$ \\
 \co{logRg} & $\log_{10}$ of a radius of gyration, in $\log_{10}(\mu\mathrm{m})$ \\
 \co{logdur} & $\log_{10}$ of a duration, in $\log_{10}(\mathrm{s})$ \\
+\co{rmst} & restricted mean survival time, in seconds (always $\le\tau$) \\
+\co{surv} & a survival probability at the horizon, dimensionless \\
 \co{alpha}, \co{mss} & exponents, dimensionless, not logged \\
 \co{aniso}, \co{straight}, \co{frac*} & ratios, dimensionless, not logged \\
 \bottomrule
@@ -64,11 +69,17 @@ require the fourth moment to be stable.
 
 \section{Three caveats that apply to whole blocks}
 
-\textbf{(1) \co{run\_*} dwell times are right-censored.} A run's duration is only fully
-observed if the particle was still being tracked when it changed state. About 75\,\% of
-runs end with their track instead, and those contribute time-at-risk but no completed
-dwell. The reported dwell distribution is therefore truncated, and systematically so in
-wells with shorter tracks. \co{cov\_frac\_runs\_censored} records the rate per well.
+\textbf{(1) \co{run\_*} dwell times assume censoring is uninformative.} Only $20\,\%$ of
+runs are seen to end; the rest are right-censored, because the track ends or the state
+becomes \emph{unclassified} first. Averaging the observed durations would be biased
+down by an amount that differs between wells, so these features are Kaplan--Meier
+estimates instead (see \S\,\co{run\_}). What Kaplan--Meier requires in exchange is that
+censoring be \emph{independent} of the dwell process. Here censoring is mostly the track
+ending, which is not obviously independent: a particle that detaches from the surface
+both ends its track and ends its dwell. The estimator is unbiased under the assumption
+and this dataset cannot test it, so a residual bias in the same direction as the naive
+one cannot be excluded --- only reduced. \co{cov\_frac\_runs\_censored} records the rate
+per well.
 
 \textbf{(2) \co{seg\_logRg\_*} is a diffusion length, not a cage size.} For free
 two-dimensional Brownian motion $\langle R_g^2\rangle = \tfrac23 D T$, which grows
@@ -96,12 +107,10 @@ feature carries their information too.
 \feat{seg\_logD\_CI\_mean}{mean $\log_{10}D$ over C+I segments}{$-3.65$ to $-1.79$}
 How mobile the bound state is. $D$ between $2\times10^{-4}$ and
 $1.6\times10^{-2}\,\mu$m$^2$/s --- residual motion inside the bound state, sitting at or
-just above the $\sim$100\,nm localisation floor. This is the most heavily loaded single
-column in the set: it absorbed eleven other candidates, including the C+I size, the
-C+I dwell time, and three track-level spreads.
-\stands{seg\_logRg\_CI\_mean, seg\_logD\_free\_var, seg\_logRg\_free\_var,
-run\_logdur\_CI\_mean, run\_logdur\_CI\_var, trk\_logD\_var, trk\_logdur\_var,
-trk\_logspeed\_var, rgT\_logRg\_T0p1\_var, rgT\_logRg\_T0p425\_var, trk\_nseg\_mean}
+just above the $\sim$100\,nm localisation floor. It absorbed nine other candidates,
+including the C+I size and four track-level spreads: a well whose bound state is more
+mobile is also one whose particles are more heterogeneous.
+\stands{seg\_logRg\_CI\_mean, seg\_logD\_free\_var, seg\_logRg\_free\_var, trk\_logD\_var, trk\_logdur\_var, trk\_logspeed\_var, rgT\_logRg\_T0p1\_var, rgT\_logRg\_T0p425\_var, trk\_nseg\_mean}
 
 \feat{seg\_mss\_CI\_var}{variance of the MSS slope over C+I segments}{$0.005$ to $0.013$}
 The MSS (moment scaling spectrum) slope is the rate at which the scaling exponents of
@@ -122,8 +131,7 @@ Mobility of the mobile state: $D$ between $0.021$ and $0.055\,\mu$m$^2$/s, rough
 orders of magnitude above the bound state. The median rather than the mean, because it
 absorbed the mean. It also absorbed both centres of the \emph{directed} $D$ and $R_g$,
 so the directed state's amplitude is not independent of the free state's.
-\stands{seg\_logD\_free\_mean, seg\_logD\_directed\_mean, seg\_logD\_directed\_med,
-seg\_logRg\_directed\_mean, seg\_logRg\_directed\_med}
+\stands{seg\_logD\_free\_mean, seg\_logD\_directed\_mean, seg\_logD\_directed\_med, seg\_logRg\_directed\_mean, seg\_logRg\_directed\_med}
 
 \feat{seg\_alpha\_free\_mean}{mean MSD exponent over free segments}{$0.958$ to $1.034$}
 $\alpha$ in $\langle\Delta r^2\rangle\propto t^{\alpha}$, taken from
@@ -148,6 +156,8 @@ Spatial extent of a free excursion: $0.57$ to $1.13\,\mu$m. Subject to caveat (2
 is a diffusion length, so it carries the duration of the segment as well as its
 diffusivity.
 
+\stands{run\_rmst\_free\_T2, run\_surv\_free\_T2}
+
 \feat{seg\_logRg\_free\_med}{median $\log_{10}R_g$ over free segments}{$-0.122$ to $0.063$}
 The same quantity's centre, taken robustly. It survived \emph{alongside} the mean rather
 than being absorbed by it, which means the free-$R_g$ distribution is skewed enough for
@@ -158,45 +168,76 @@ the two to rank the wells differently.
 A \emph{run} is a maximal stretch of consecutive segments sharing one merged class.
 Runs, not segments, because DC-MSS cuts frequently at \emph{immobile}$\leftrightarrow$%
 \emph{confined} boundaries, which under the C+I convention is not a state change; a dwell
-time computed per segment would measure the segmentation. All six columns are subject to
-caveat (1).
+time computed per segment would measure the segmentation.
 
-\feat{run\_logdur\_CI\_med}{median $\log_{10}$ dwell in C+I, seconds}{$-0.117$ to $0.717$}
-How long the bound state lasts before the particle leaves it: $0.76$ to $5.2$\,s across
-wells. The inverse of the total escape rate from the bound state, expressed as a time.
+Two corrections separate these columns from a plain average of run durations, and both
+matter more than they sound.
 
-\feat{run\_logdur\_free\_mean}{mean $\log_{10}$ dwell in free, seconds}{$-0.136$ to $0.292$}
-How long a mobile excursion lasts: $0.73$ to $1.96$\,s. Absorbed the median track
-lifetime, so in this dataset a well's free-dwell and its typical track length rank the
-wells the same way.
-\stands{run\_logdur\_free\_med, trk\_logdur\_med}
+\textbf{Right censoring.} Only $20\,\%$ of runs are seen to end. A run that is still
+under way when the track stops is evidence \emph{for} a long dwell, but its observed
+duration is a lower bound; averaging it as though it were complete biases the dwell
+down. Worse, the bias is not constant: wells with longer tracks lose less, and track
+length rises with particle density, which is the condition. So the naive mean partly
+reports the density. These columns are therefore \textbf{Kaplan--Meier} estimates, in
+which censored runs enter through the risk set only. The two estimators disagree
+completely --- across wells they rank C+I dwell at $\rho=-0.11$ and free dwell at
+$\rho=+0.04$ --- and the naive version correlates with density at $\rho=+0.88$ (C+I)
+while the Kaplan--Meier version does not ($\rho=-0.09$).
 
-\feat{run\_logdur\_free\_var}{variance of $\log_{10}$ free dwell}{$0.042$ to $0.080$}
-Width of the free-dwell distribution. A single-exponential dwell would give a fixed
-value here; departures indicate a mixture of escape routes or of particle populations.
+\textbf{Left truncation.} A duration is a dwell time only if the \emph{entry} into the
+state was seen. For a track already running when the movie started, the first run began
+before the recording, and its observed length is a residual, not a dwell. Those runs are
+dropped. Because only $9\,\%$ of tracks start at frame $0$, this costs $5.8\,\%$ of runs
+rather than the $75\,\%$ that discarding every track's first run would.
 
-\feat{run\_logdur\_directed\_mean}{mean $\log_{10}$ dwell in directed, seconds}{$-0.323$ to $-0.053$}
-Duration of directed episodes: $0.48$ to $0.88$\,s, the shortest-lived of the three
-states.
+The summary is the \textbf{restricted mean survival time}: the area under the
+Kaplan--Meier curve out to a horizon $\tau$, i.e.\ the expected time spent in the state
+within the first $\tau$ seconds. The KM median would be the natural choice but is
+undefined in most wells, because with this much censoring the curve never reaches
+$0.5$. Each $\tau$ is the largest round value at which every well still has at least
+$20$ runs at risk.
 
-\feat{run\_logdur\_directed\_med}{median $\log_{10}$ dwell in directed, seconds}{$-0.358$ to $-0.100$}
-Its robust centre, kept separately from the mean for the same reason as
-\co{seg\_logRg\_free\_med}: the two rank wells differently.
+\feat{run\_rmst\_CI\_T5}{expected time in C+I within $5$\,s, seconds}{$3.56$ to $4.84$}
+How durable the bound state is. A well at $4.84$ keeps a virion bound for essentially
+the whole $5$\,s window; one at $3.56$ loses it for a quarter of that time. The
+equivalent survival probability \co{run\_surv\_CI\_T5}, which it absorbed, runs from
+$0.61$ to $0.94$ --- i.e.\ between $6\,\%$ and $39\,\%$ of bound episodes are seen to end
+within $5$\,s.
+\stands{run\_surv\_CI\_T5}
 
-\feat{run\_logdur\_directed\_var}{variance of $\log_{10}$ directed dwell}{$0.007$ to $0.065$}
-Width of that distribution. This is the least reliable column in the set (split-half
-$0.53$, just over the $0.5$ floor), because directed runs are the scarcest: 48 to 328
-segments per well.
+\feat{run\_rmst\_directed\_T0p4}{expected time in directed motion within $0.4$\,s, seconds}{$0.396$ to $0.400$}
+The most reliable dwell column in the set (split-half $0.93$) and nearly orthogonal to
+everything else kept ($|\rho|\le0.15$). The numerical range looks tiny only because RMST
+is bounded by $\tau$; its absorbed partner \co{run\_surv\_directed\_T0p4} says the same
+thing on a readable scale, $0.79$ to $1.00$, so in some wells a fifth of directed
+episodes end within $0.4$\,s and in others none do.
+
+The short horizon is forced, not chosen for convenience: DC-MSS needs several frames to
+call a segment directed, so \emph{no} directed run is ever seen to end before ${\sim}0.3$\,s.
+Below that the survival curve is flat, the RMST equals $\tau$ in every well, and the
+column is a constant. Above $0.4$\,s the thinnest well runs out of directed runs at
+risk. This is the only column in the set whose well ordering depends appreciably on one
+of the pipeline's constants ($\rho=0.72$ when $\tau$ is doubled), which is expected: an
+RMST is defined relative to its horizon, so $\tau$ is part of the quantity and not a
+threshold that could have been set elsewhere.
+\stands{run\_surv\_directed\_T0p4}
+
+\emph{Free} dwell is not in the final set. \co{run\_rmst\_free\_T2} and
+\co{run\_surv\_free\_T2} both passed every reliability check and were then dropped as
+redundant with \co{seg\_logRg\_free\_mean} ($|\rho|>0.9$): in this dataset, how long a
+mobile excursion lasts and how far it ranges are the same measurement.
 
 \newpage
 \section{\co{trk\_} --- properties of whole trajectories}
 
-\feat{trk\_logdur\_mean}{mean $\log_{10}$ track lifetime, seconds}{$-0.027$ to $0.720$}
-How long a virion is followed: $0.94$ to $5.2$\,s. Under HiLo illumination a track ends
+\feat{trk\_logdur\_med}{median $\log_{10}$ track lifetime, seconds}{$-0.099$ to $0.440$}
+How long a virion is followed: $0.80$ to $2.75$\,s. Under HiLo illumination a track ends
 when the particle leaves the illuminated slab as well as when tracking fails, so this is
 partly an \emph{axial residence time} and not purely a measurement artefact. It is the
-column most strongly tied to particle density ($\rho=+0.82$ within replicate), which is
-why both density columns are kept beside it as covariates.
+column most strongly tied to particle density ($\rho=+0.86$ within replicate), which is
+why both density columns are kept beside it as covariates. It is also what makes
+caveat~(1) bite: track lifetime sets how much of a dwell can be observed at all.
+\stands{trk\_logdur\_mean}
 
 \feat{trk\_straight\_mean}{mean of net displacement $/\ R_g$, per track}{$1.83$ to $2.60$}
 Directional persistence, dimensionless. For free two-dimensional Brownian motion
@@ -258,9 +299,7 @@ This is the second most heavily loaded column in the set --- it absorbed ten can
 including both centres of the C+I exponents and the track-level diffusivity --- and
 unlike \co{seg\_logD\_CI\_mean} its correlation with particle density changes sign
 between replicate groups, so the two carry different information.
-\stands{seg\_alpha\_CI\_mean, seg\_alpha\_CI\_med, seg\_mss\_CI\_mean, seg\_mss\_CI\_med,
-seg\_alpha\_free\_var, trk\_logD\_mean, trk\_logD\_med, rgT\_logRg\_T0p1\_mean,
-rgT\_logRg\_T0p425\_mean, rgT\_logRg\_T1\_mean}
+\stands{seg\_alpha\_CI\_mean, seg\_alpha\_CI\_med, seg\_mss\_CI\_mean, seg\_mss\_CI\_med, seg\_alpha\_free\_var, trk\_logD\_mean, trk\_logD\_med, rgT\_logRg\_T0p1\_mean, rgT\_logRg\_T0p425\_mean, rgT\_logRg\_T1\_mean}
 
 \vspace{1em}
 \rule{\linewidth}{0.4pt}
