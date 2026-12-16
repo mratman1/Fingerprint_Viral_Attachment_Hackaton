@@ -1,0 +1,279 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue]{hyperref}
+
+\newcommand{\co}[1]{\texttt{#1}}
+\newcommand{\feat}[3]{%
+  \par\medskip\noindent\rule{\linewidth}{0.4pt}\par\nobreak\smallskip
+  \noindent{\bfseries\ttfamily #1}\quad{\footnotesize\itshape #2}%
+  \hfill{\footnotesize range #3}\par\nopagebreak\smallskip\nopagebreak}
+\newcommand{\stands}[1]{\par\smallskip{\footnotesize\raggedright
+  \textbf{Also stands for:} \texttt{#1}\par}}
+
+\title{\vspace{-1.5cm}The 25 per-well features\\[2pt]
+  \large SARS-CoV-2 / HCoV-NL63 surface dynamics}
+\author{\normalsize Reference for \co{well-features/results/features\_t0\_per\_well.csv}}
+\date{\normalsize\today}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\section{How to read a name}
+
+Every column is \co{<block>\_<quantity>[\_<class>]\_<moment>}.
+
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{block} & \textbf{one value per} & \textbf{collapsed over} \\
+\midrule
+\co{seg\_} & DC-MSS segment & the segments of the well, split by motion class \\
+\co{run\_} & run of one merged class & the runs of the well, split by class \\
+\co{trk\_} & track (one virion) & the tracks of the well \\
+\co{rgT\_} & track & the tracks of the well \\
+\bottomrule
+\end{tabular}
+
+\textbf{Class} is \co{CI} (DC-MSS \emph{immobile} $\cup$ \emph{confined}, one class by
+project convention), \co{free}, or \co{directed}. \emph{Unclassified} never forms a class.
+
+\textbf{Moment} is \co{\_mean}, \co{\_med} (median) or \co{\_var} (variance), taken over
+the units named above, within one well.
+
+\textbf{Quantities whose name starts with \co{log}} are transformed to $\log_{10}$
+\emph{before} the moment is taken. So \co{\_med} is the log of the median, and \co{\_var}
+is a scale-free spread in $(\log_{10}\text{unit})^2$ --- for a roughly log-normal
+quantity it is the natural measure of width, and unlike a raw variance it does not
+require the fourth moment to be stable.
+
+\begin{tabular}{@{}ll@{}}
+\toprule
+\co{logD} & $\log_{10}$ of a diffusion coefficient, in $\log_{10}(\mu\mathrm{m}^2/\mathrm{s})$ \\
+\co{logRg} & $\log_{10}$ of a radius of gyration, in $\log_{10}(\mu\mathrm{m})$ \\
+\co{logdur} & $\log_{10}$ of a duration, in $\log_{10}(\mathrm{s})$ \\
+\co{alpha}, \co{mss} & exponents, dimensionless, not logged \\
+\co{aniso}, \co{straight}, \co{frac*} & ratios, dimensionless, not logged \\
+\bottomrule
+\end{tabular}
+
+\section{Three caveats that apply to whole blocks}
+
+\textbf{(1) \co{run\_*} dwell times are right-censored.} A run's duration is only fully
+observed if the particle was still being tracked when it changed state. About 75\,\% of
+runs end with their track instead, and those contribute time-at-risk but no completed
+dwell. The reported dwell distribution is therefore truncated, and systematically so in
+wells with shorter tracks. \co{cov\_frac\_runs\_censored} records the rate per well.
+
+\textbf{(2) \co{seg\_logRg\_*} is a diffusion length, not a cage size.} For free
+two-dimensional Brownian motion $\langle R_g^2\rangle = \tfrac23 D T$, which grows
+without bound; no class in this dataset saturates. A segment's $R_g$ is therefore partly
+a readout of how long that segment lasted. The \co{rgT\_} block exists precisely to
+remove this by fixing $T$.
+
+\textbf{(3) \co{rgT\_*} at different $T$ are not a growth curve.} Only tracks that
+survive to $T$ contribute, and survival is not random: long-lived tracks are the
+low-mobility ones. Each $T$ is an observable on its own sub-population, which is why
+$R_g(5\,\mathrm{s})$ can be \emph{smaller} than $R_g(0.1\,\mathrm{s})$. The cohort sizes
+are in \co{covariates\_t0\_per\_well.csv} as \co{n\_trk\_T*}. Within one $T$ the
+comparison across wells is clean, because the window length is converted per movie as
+$n=\mathrm{round}(T/\Delta t)$, so a spread in frame interval is not a spread in
+observation time.
+
+\medskip
+\emph{Also stands for} lists the candidates a feature absorbed in the redundancy step
+($|\rho|>0.9$ across wells). Those columns were dropped as duplicates, so the kept
+feature carries their information too.
+
+\newpage
+\section{\co{seg\_} --- properties of individual motion segments}
+
+\feat{seg\_logD\_CI\_mean}{mean $\log_{10}D$ over C+I segments}{$-3.65$ to $-1.79$}
+How mobile the bound state is. $D$ between $2\times10^{-4}$ and
+$1.6\times10^{-2}\,\mu$m$^2$/s --- residual motion inside the bound state, sitting at or
+just above the $\sim$100\,nm localisation floor. This is the most heavily loaded single
+column in the set: it absorbed eleven other candidates, including the C+I size, the
+C+I dwell time, and three track-level spreads.
+\stands{seg\_logRg\_CI\_mean, seg\_logD\_free\_var, seg\_logRg\_free\_var,
+run\_logdur\_CI\_mean, run\_logdur\_CI\_var, trk\_logD\_var, trk\_logdur\_var,
+trk\_logspeed\_var, rgT\_logRg\_T0p1\_var, rgT\_logRg\_T0p425\_var, trk\_nseg\_mean}
+
+\feat{seg\_mss\_CI\_var}{variance of the MSS slope over C+I segments}{$0.005$ to $0.013$}
+The MSS (moment scaling spectrum) slope is the rate at which the scaling exponents of
+successive displacement moments grow: $0.5$ for normal diffusion, $0$ for motion
+confined to a finite region. Its \emph{variance} within a well measures how heterogeneous
+the bound segments are in motion \emph{character} --- whether the well holds one kind of
+bound particle or several.
+\stands{seg\_alpha\_CI\_var, trk\_logspeed\_mean}
+
+\feat{seg\_aniso\_CI\_med}{median $\lambda_2/\lambda_1$ over C+I segments}{$0.312$ to $0.522$}
+Shape of the bound excursion. $\lambda_1\ge\lambda_2$ are the eigenvalues of the gyration
+tensor recomputed from the raw coordinates: $1$ is a round excursion, $0$ a straight
+line. Values near $0.4$ mean the bound excursion is roughly twice as long as it is wide.
+\stands{seg\_aniso\_CI\_mean}
+
+\feat{seg\_logD\_free\_med}{median $\log_{10}D$ over free segments}{$-1.68$ to $-1.26$}
+Mobility of the mobile state: $D$ between $0.021$ and $0.055\,\mu$m$^2$/s, roughly two
+orders of magnitude above the bound state. The median rather than the mean, because it
+absorbed the mean. It also absorbed both centres of the \emph{directed} $D$ and $R_g$,
+so the directed state's amplitude is not independent of the free state's.
+\stands{seg\_logD\_free\_mean, seg\_logD\_directed\_mean, seg\_logD\_directed\_med,
+seg\_logRg\_directed\_mean, seg\_logRg\_directed\_med}
+
+\feat{seg\_alpha\_free\_mean}{mean MSD exponent over free segments}{$0.958$ to $1.034$}
+$\alpha$ in $\langle\Delta r^2\rangle\propto t^{\alpha}$, taken from
+\co{scaling\_power\_moment2}. $\alpha=1$ is normal diffusion, $<1$ subdiffusive, $>1$
+superdiffusive. Across all wells it stays within 4\,\% of $1$, so this column measures
+small departures from normal diffusion in the free state, not its presence or absence.
+
+\feat{seg\_mss\_free\_mean}{mean MSS slope over free segments}{$0.431$ to $0.473$}
+The same moment-spectrum slope as above, for free segments. The reference value for
+strictly self-similar normal diffusion is $0.5$. Because $\alpha\approx1.0$ while the MSS
+slope sits below $0.5$, this column is sensitive to something $\alpha$ cannot see: the
+second moment is Gaussian-like while the higher moments scale more slowly, the signature
+of \emph{weak} rather than strict self-similarity.
+\stands{seg\_mss\_free\_med}
+
+\feat{seg\_mss\_free\_var}{variance of the MSS slope over free segments}{$0.007$ to $0.009$}
+Heterogeneity of that character among free segments of one well, as
+\co{seg\_mss\_CI\_var} is for the bound state.
+
+\feat{seg\_logRg\_free\_mean}{mean $\log_{10}R_g$ over free segments}{$-0.244$ to $0.055$}
+Spatial extent of a free excursion: $0.57$ to $1.13\,\mu$m. Subject to caveat (2) --- it
+is a diffusion length, so it carries the duration of the segment as well as its
+diffusivity.
+
+\feat{seg\_logRg\_free\_med}{median $\log_{10}R_g$ over free segments}{$-0.122$ to $0.063$}
+The same quantity's centre, taken robustly. It survived \emph{alongside} the mean rather
+than being absorbed by it, which means the free-$R_g$ distribution is skewed enough for
+the two to rank the wells differently.
+
+\section{\co{run\_} --- how long a state lasts}
+
+A \emph{run} is a maximal stretch of consecutive segments sharing one merged class.
+Runs, not segments, because DC-MSS cuts frequently at \emph{immobile}$\leftrightarrow$%
+\emph{confined} boundaries, which under the C+I convention is not a state change; a dwell
+time computed per segment would measure the segmentation. All six columns are subject to
+caveat (1).
+
+\feat{run\_logdur\_CI\_med}{median $\log_{10}$ dwell in C+I, seconds}{$-0.117$ to $0.717$}
+How long the bound state lasts before the particle leaves it: $0.76$ to $5.2$\,s across
+wells. The inverse of the total escape rate from the bound state, expressed as a time.
+
+\feat{run\_logdur\_free\_mean}{mean $\log_{10}$ dwell in free, seconds}{$-0.136$ to $0.292$}
+How long a mobile excursion lasts: $0.73$ to $1.96$\,s. Absorbed the median track
+lifetime, so in this dataset a well's free-dwell and its typical track length rank the
+wells the same way.
+\stands{run\_logdur\_free\_med, trk\_logdur\_med}
+
+\feat{run\_logdur\_free\_var}{variance of $\log_{10}$ free dwell}{$0.042$ to $0.080$}
+Width of the free-dwell distribution. A single-exponential dwell would give a fixed
+value here; departures indicate a mixture of escape routes or of particle populations.
+
+\feat{run\_logdur\_directed\_mean}{mean $\log_{10}$ dwell in directed, seconds}{$-0.323$ to $-0.053$}
+Duration of directed episodes: $0.48$ to $0.88$\,s, the shortest-lived of the three
+states.
+
+\feat{run\_logdur\_directed\_med}{median $\log_{10}$ dwell in directed, seconds}{$-0.358$ to $-0.100$}
+Its robust centre, kept separately from the mean for the same reason as
+\co{seg\_logRg\_free\_med}: the two rank wells differently.
+
+\feat{run\_logdur\_directed\_var}{variance of $\log_{10}$ directed dwell}{$0.007$ to $0.065$}
+Width of that distribution. This is the least reliable column in the set (split-half
+$0.53$, just over the $0.5$ floor), because directed runs are the scarcest: 48 to 328
+segments per well.
+
+\newpage
+\section{\co{trk\_} --- properties of whole trajectories}
+
+\feat{trk\_logdur\_mean}{mean $\log_{10}$ track lifetime, seconds}{$-0.027$ to $0.720$}
+How long a virion is followed: $0.94$ to $5.2$\,s. Under HiLo illumination a track ends
+when the particle leaves the illuminated slab as well as when tracking fails, so this is
+partly an \emph{axial residence time} and not purely a measurement artefact. It is the
+column most strongly tied to particle density ($\rho=+0.82$ within replicate), which is
+why both density columns are kept beside it as covariates.
+
+\feat{trk\_straight\_mean}{mean of net displacement $/\ R_g$, per track}{$1.83$ to $2.60$}
+Directional persistence, dimensionless. For free two-dimensional Brownian motion
+$\langle R_\text{net}^2\rangle = 4DT$ and $\langle R_g^2\rangle = \tfrac23DT$, so the
+reference value is $\sqrt{6}\approx2.45$: above it the trajectory is more directed than
+diffusion, below it more recurrent or confined. The observed range brackets that
+reference, so this column reads as a signed departure from Brownian behaviour.
+\stands{trk\_straight\_med}
+
+\feat{trk\_straight\_var}{variance of that ratio over tracks}{$0.738$ to $3.778$}
+How mixed the population is in persistence --- whether a well contains one kind of
+trajectory or both directed and recurrent ones.
+
+\feat{trk\_fracfree\_mean}{mean over tracks of the time fraction spent free}{$0.183$ to $0.787$}
+The time budget: of a virion's observed lifetime, what share is spent in the free state.
+Mean only, because per track the quantity is close to binary (most tracks are a single
+segment), which makes its median $0$ or $1$ and its variance $p(1-p)$. It absorbed the
+complementary C+I budget, so one column carries the whole two-state budget.
+\stands{rgT\_logRg\_T1\_med, trk\_fracCI\_mean}
+
+\section{\co{rgT\_} --- length scale at a fixed observation time}
+
+Classification-free: no DC-MSS label is used anywhere in this block, every track
+contributes, and $R_g^2$ is averaged over all frame-contiguous windows of the target
+length within a track, one value per track. Caveat (3) applies throughout.
+
+\feat{rgT\_logRg\_T0p1\_med}{median $\log_{10}R_g$ at $T=0.1$\,s, $\mu$m}{$-0.962$ to $-0.407$}
+Displacement amplitude at a tenth of a second: $109$ to $392$\,nm. The shortest
+timescale reported, so the largest and least selected cohort --- essentially every track
+contributes. It absorbed the median step speed, which it restates as a length.
+\stands{trk\_logspeed\_med, rgT\_logRg\_T0p425\_med}
+
+\feat{rgT\_logRg\_T1\_var}{variance of $\log_{10}R_g$ at $T=1$\,s}{$0.093$ to $0.412$}
+Width of the length-scale distribution at one second. A large value means the well holds
+two separated populations rather than one; the spread rather than the centre, because
+the centre at this $T$ was absorbed by \co{trk\_fracfree\_mean}.
+
+\feat{rgT\_logRg\_T5\_mean}{mean $\log_{10}R_g$ at $T=5$\,s, $\mu$m}{$-1.196$ to $-0.414$}
+Displacement amplitude at five seconds, over the tracks that survive that long:
+$64$ to $386$\,nm. Smaller than the $0.1$\,s value --- not because particles shrink, but
+because the five-second cohort is the low-mobility sub-population (caveat 3).
+
+\feat{rgT\_logRg\_T5\_med}{median $\log_{10}R_g$ at $T=5$\,s, $\mu$m}{$-1.349$ to $-0.178$}
+Its robust centre. The wide range relative to the mean indicates strong skew in the
+surviving cohort.
+
+\feat{rgT\_logRg\_T5\_var}{variance of $\log_{10}R_g$ at $T=5$\,s}{$0.037$ to $0.432$}
+Width of that distribution: a tenfold range across wells, the largest relative spread of
+any column here.
+
+\feat{rgT\_fraclow\_T1\_mean}{share of tracks surviving $1$\,s with $R_g(1\,\mathrm{s})<100$\,nm}{$0.033$ to $0.580$}
+A mixture fraction: what proportion of particles are in the low-mobility population,
+measured at a fixed observation time. The $100$\,nm threshold is a fixed constant, not
+fitted; the two populations are separated by more than a decade in $R_g$, so the exact
+cut is not critical. Defined at fixed $T$ rather than on a long-lived cohort, because
+selecting on track duration would turn it into a lifetime readout.
+
+This is the second most heavily loaded column in the set --- it absorbed ten candidates,
+including both centres of the C+I exponents and the track-level diffusivity --- and
+unlike \co{seg\_logD\_CI\_mean} its correlation with particle density changes sign
+between replicate groups, so the two carry different information.
+\stands{seg\_alpha\_CI\_mean, seg\_alpha\_CI\_med, seg\_mss\_CI\_mean, seg\_mss\_CI\_med,
+seg\_alpha\_free\_var, trk\_logD\_mean, trk\_logD\_med, rgT\_logRg\_T0p1\_mean,
+rgT\_logRg\_T0p425\_mean, rgT\_logRg\_T1\_mean}
+
+\vspace{1em}
+\rule{\linewidth}{0.4pt}
+
+\section*{Where the numbers come from}
+\sloppy
+
+Per-feature diagnostics --- split-half reliability, movie-resampling reliability,
+segment-versus-track weighting consistency, frame-interval correlation, density
+correlation and the redundancy partner --- are in
+\co{results/feature\_manifest\_t0.csv}, one row for each of the 90 candidates. The
+methods that produced them are in \co{README.md}. Support counts behind every feature
+(segments, runs and tracks per class per well) are in
+\co{results/covariates\_t0\_per\_well.csv}.
+
+\end{document}
