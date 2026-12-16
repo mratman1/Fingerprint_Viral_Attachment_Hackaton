@@ -2,6 +2,7 @@
 
 `make_features.py` turns the tracking dataset into one feature vector per well.
 `select_features.py` decides which candidate observables are measurable at all.
+`check_constants.py` asks whether the kept ones survive the constants the pipeline had to pick.
 
 **What each of the 25 selected features means: [`feature_reference.pdf`](feature_reference.pdf).**
 
@@ -13,6 +14,7 @@ The dataset folder is read-only and passed as an argument. Needs Python ≥ 3.10
 ```bash
 python3 -I make_features.py /path/to/SARS2_surface_dynamics_hackathon   # ~40 s
 python3 -I select_features.py /path/to/dataset --splits 20              # ~90 s
+python3 -I check_constants.py /path/to/dataset                          # ~3 min
 ./build_doc.sh                                                          # the PDF
 ```
 
@@ -20,12 +22,13 @@ Output goes to `./results/`; override with `--outdir=PATH`.
 
 | flag | script | meaning |
 |---|---|---|
-| `--window=t0` | both | acquisition window. Default `t0`. |
+| `--window=t0` | all three | acquisition window. Default `t0`. |
 | `--all` | make | write all 90 candidates, not the 25 selected |
 | `--movies=N` | make | debug: first N movies only |
 | `--splits=20`, `--seed=0` | select | number of random movie split-halves, and the RNG seed |
 | `--rebuild` | select | ignore the cached unit tables in `./cache/` (git-ignored) |
 | `--rel-min` `--relmov-min` `--level-min` `--instr-max` `--red-max` `--max-missing` | select | the six thresholds below |
+| `--rebuild` | check | ignore `./cache/` and re-read the spot files |
 
 The selection is frozen as the `KEEP` tuple in `make_features.py`;
 `select_features.py` prints a replacement for it.
@@ -40,7 +43,8 @@ guard: only the first is meant to enter a PCA or a model.
 | `results/features_t0_per_well.csv` | 23 × 26 | the 25 selected observables |
 | `results/metadata_t0_per_well.csv` | 23 × 12 | what each well is, plus `cov_logdens` (spots per frame — particle-*frames*) and `cov_logflux` (track starts per mm² per s — particle-*number*) |
 | `results/covariates_t0_per_well.csv` | 23 × 23 | acquisition settings, QC rates, support counts per feature |
-| `results/feature_manifest_t0.csv` | 90 × 12 | every diagnostic behind every verdict |
+| `results/feature_manifest_t0.csv` | 90 × 13 | every diagnostic behind every verdict, plus `stability` |
+| `results/constant_sensitivity_t0.csv` | 25 × 8 | each kept feature against each perturbed constant |
 
 The partition is exhaustive, so a column added later cannot silently vanish. Use
 `condition` (built from `variant` + `virus_state`) for the four experimental groups —
@@ -147,6 +151,60 @@ A feature gets the **first** verdict it fails:
 
 Spearman is the Pearson correlation of ranks over wells with both values finite, NaN
 below 5 usable wells; groups need ≥ 5 wells for checks 2 and the density annotation.
+
+### Sensitivity
+
+The pipeline rests on two sets of constants, and both have been swept. Neither sweep
+is a filter: both are reported so a reader can see how much of the result is a choice.
+
+**The six thresholds above decide membership only.** They are consulted after every
+feature value has been computed, so changing one never changes a number in
+`features_t0_per_well.csv` — only which columns are in it. `select_features.py` replays
+the whole selection over a 3 × 3 × 3 × 3 × 3 grid around the defaults (`STAB_GRID`) and
+writes each feature's **`stability`**: the fraction of the 243 settings that keep it.
+
+Kept-set size over the grid is 13–39, and that spread is almost entirely `--red-max`:
+the other four knobs move the set by at most four features anywhere in range, and
+`--instr-max` moves nothing at all between 0.5 and 0.8 (the largest `instr_rho` in the
+dataset is 0.43). Redundancy is a *compression* dial, not a reliability one.
+
+**13 of the 25 have `stability` = 1.00** — kept under every setting. Four are weak:
+`seg_mss_free_var` (0.20) and `seg_alpha_free_mean` (0.30), which clear three gates by
+under 0.05 and are genuinely marginal measurements; and `run_logdur_CI_med` (0.33) and
+`rgT_logRg_T0p1_med` (0.33), which are reliable (`rel_split` 0.81 and 0.78) but sit at
+|ρ| ≈ 0.88–0.89 against a kept feature, so survive only because `--red-max` is 0.9.
+In that second case the greedy pick between near-duplicates turns on a third-decimal
+difference in `rel_split`; the pair is interchangeable, not the survivor superior.
+**A PCA run on the 13 stable features as well as on all 25 is the honest check.**
+
+**The constants in `make_features.py` decide the values.** These matter more, because
+no downstream re-analysis can undo them. `check_constants.py` recomputes every kept
+feature with each perturbed and reports Spearman across the 23 wells against the
+shipped values — the features are used only comparatively, so the question is whether
+the wells keep their order, not whether the numbers move.
+
+| constant | default | perturbed to | min ρ over the 25 features |
+|---|---|---|---|
+| `MIN_SEG_POINTS` | 5 | 4, 6 | 1.000 |
+| `FRAC_DISTINCT_MIN` | 0.10 | 0.08, 0.15 | 0.998 |
+| `RG_LOW_UM` | 0.10 µm | 0.08, 0.12 | 0.989 |
+| `MIN_SUPPORT` | 20 | 40, 60 | 1.000 |
+
+Nothing falls below 0.95. Two readings are worth separating:
+
+- `MIN_SEG_POINTS` is robust for an uninteresting reason — the cut does not bite.
+  DC-MSS almost never emits segments that short (4 → 6 changes the segment count by
+  ~0.1 %), so the guard defends against nothing and should not be cited as if it did.
+- `RG_LOW_UM` is robust for a real one. Pushed from 60 to 200 nm — a factor 3.3 — the
+  well ordering of `rgT_fraclow_T1_mean` holds at ρ ≥ 0.954, with adjacent cuts at
+  ρ ≥ 0.99. Rg(1 s) is strongly bimodal (p25 = 89 nm, p50 = 517 nm), so anywhere in
+  that range the cut falls in the sparse valley between two populations and individual
+  tracks barely change side. The 100 nm figure is a label, not a tuned parameter.
+
+Three things are deliberately not perturbed. `SPEED_LAG_S` reaches nothing — no speed
+feature survived selection. Changing `RG_T_S` does not perturb these features, it
+defines different ones, so there is no baseline to correlate against. The C+I merge and
+the run-fusion rule are structural conventions of the project, not tunable constants.
 
 ### Determinism
 

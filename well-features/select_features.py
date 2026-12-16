@@ -65,12 +65,22 @@ movie-level feature: the movie level is spent on quality control.
     whose |Spearman| with an already-kept feature exceeds the threshold.  The
     partner is recorded, so nothing is lost silently.
 
+4   THRESHOLD STABILITY.  Tests 1-3 need five cut values, and those are
+    conventions.  The whole selection is therefore re-run over a grid around
+    them (STAB_GRID below, 243 settings) and each feature is scored by the
+    fraction of settings that keep it.  This is a REPORTED COLUMN, not a
+    filter: a feature at 1.00 survives every reasonable reading of the rules,
+    while a low score says its membership was decided by where a cut was put.
+    Near-duplicate pairs typically score ~0.33 each, because which one the
+    greedy keeps turns on a third-decimal difference in rel_split.
+
 ANNOTATION, NOT A TEST: rho_density, the within-replicate correlation with
-particle density.  Density is a MEDIATOR -- Wuhan binds ~5x more at a tenth of
-the dose, and crowded movies are also harder to track -- so a feature is never
-rejected for being density-loaded; that would delete the binding difference
-along with the artefact.  It is reported so a downstream PCA can be checked
-against it.
+particle density.  Density is a MEDIATOR -- at a tenth of the dose Wuhan still
+reaches ~4.5x the spots per frame of the other conditions, and that is mostly
+~3x longer residence rather than ~4.5x more binding events -- so a feature is
+never rejected for being density-loaded; that would delete the biology along
+with any artefact.  It is reported so a downstream PCA can be checked against
+it.
 
 Usage:
     python3 -I select_features.py <dataset_root> [--window=t0] [--splits=20]
@@ -80,6 +90,7 @@ Usage:
 """
 from __future__ import annotations
 
+import itertools
 import sys
 import time
 from pathlib import Path
@@ -100,6 +111,16 @@ RESULTS = HERE / "results"      # override with --outdir
 # before a correlation against it means anything
 FI_SPREAD_MIN = 1.05
 MIN_GROUP = 5                      # wells needed for a within-group Spearman
+
+# Test 4: the grid the selection is replayed over to score threshold
+# stability.  One entry per --flag, in the order select() takes them.
+STAB_GRID = {
+    "rel-min":    (0.4, 0.5, 0.6),
+    "relmov-min": (0.4, 0.5, 0.6),
+    "level-min":  (0.75, 0.80, 0.85),
+    "instr-max":  (0.5, 0.6, 0.7),
+    "red-max":    (0.85, 0.90, 0.95),
+}
 
 
 # --------------------------------------------------------------------------
@@ -271,41 +292,68 @@ def main() -> None:
     M["rho_density"] = dens
 
     # ---- verdicts, then 3 redundancy on the survivors --------------------
-    def first_fail(f):
-        r = M.loc[f]
-        if not np.isfinite(r.rel_split) or r.rel_split < REL_MIN:
-            return "unreliable (split-half)"
-        if not np.isfinite(r.rel_movie) or r.rel_movie < RELMOV_MIN:
-            return "unreliable (movie resampling)"
-        if np.isfinite(r.level_rho) and r.level_rho < LEVEL_MIN:
-            return "weighting-sensitive"
-        if np.isfinite(r.instr_rho) and abs(r.instr_rho) > INSTR_MAX:
-            return "instrument-driven"
-        if r.n_missing > MAX_MISSING:
-            return "sparse (missing wells)"
-        return ""
+    # Every pairwise |rho| once: the greedy pruning below needs it, and so
+    # does the stability sweep, which replays the pruning 243 times.
+    cols = [F[f].to_numpy(float) for f in feats]
+    RHO = np.full((len(feats), len(feats)), np.nan)
+    for i in range(len(feats)):
+        for j in range(i + 1, len(feats)):
+            RHO[i, j] = RHO[j, i] = abs(spearman(cols[i], cols[j]))
+    at = {f: i for i, f in enumerate(feats)}
 
-    M["verdict"] = [first_fail(f) for f in feats]
+    def select(rel, relmov, lev, instr, red, maxmiss):
+        """Five thresholds in, (kept, verdicts, partners, rhos) out.
+        Side-effect free, so test 4 can call it a few hundred times."""
+        def first_fail(f):
+            r = M.loc[f]
+            if not np.isfinite(r.rel_split) or r.rel_split < rel:
+                return "unreliable (split-half)"
+            if not np.isfinite(r.rel_movie) or r.rel_movie < relmov:
+                return "unreliable (movie resampling)"
+            if np.isfinite(r.level_rho) and r.level_rho < lev:
+                return "weighting-sensitive"
+            if np.isfinite(r.instr_rho) and abs(r.instr_rho) > instr:
+                return "instrument-driven"
+            if r.n_missing > maxmiss:
+                return "sparse (missing wells)"
+            return ""
 
-    surv = [f for f in feats if not M.loc[f, "verdict"]]
-    surv.sort(key=lambda f: -M.loc[f, "rel_split"])
-    kept: list[str] = []
-    red_with, red_rho = {}, {}
-    for f in surv:
-        worst, partner = 0.0, ""
-        for k in kept:
-            r = abs(spearman(F[f], F[k]))
-            if np.isfinite(r) and r > worst:
-                worst, partner = r, k
-        if worst > RED_MAX:
-            M.loc[f, "verdict"] = "redundant"
-            red_with[f], red_rho[f] = partner, worst
-        else:
-            kept.append(f)
-            red_with[f], red_rho[f] = partner, worst
+        verdict = {f: first_fail(f) for f in feats}
+        surv = sorted((f for f in feats if not verdict[f]),
+                      key=lambda f: -M.loc[f, "rel_split"])
+        kept: list[str] = []
+        partner_of, rho_of = {}, {}
+        for f in surv:
+            worst, partner = 0.0, ""
+            for k in kept:
+                r = RHO[at[f], at[k]]
+                if np.isfinite(r) and r > worst:
+                    worst, partner = r, k
+            partner_of[f], rho_of[f] = partner, worst
+            if worst > red:
+                verdict[f] = "redundant"
+            else:
+                kept.append(f)
+        return kept, verdict, partner_of, rho_of
+
+    kept, verdict, red_with, red_rho = select(
+        REL_MIN, RELMOV_MIN, LEVEL_MIN, INSTR_MAX, RED_MAX, MAX_MISSING)
+    M["verdict"] = [verdict[f] for f in feats]
     M["redundant_with"] = [red_with.get(f, "") for f in feats]
     M["max_abs_rho_kept"] = [red_rho.get(f, np.nan) for f in feats]
-    M.loc[[f for f in kept], "verdict"] = "KEEP"
+    M.loc[list(kept), "verdict"] = "KEEP"
+
+    # ---- 4 threshold stability -------------------------------------------
+    combos = list(itertools.product(*STAB_GRID.values()))
+    hits = {f: 0 for f in feats}
+    sizes = []
+    for c in combos:
+        k = select(c[0], c[1], c[2], c[3], c[4], MAX_MISSING)[0]
+        sizes.append(len(k))
+        for f in k:
+            hits[f] += 1
+    M["stability"] = [hits[f] / len(combos) for f in feats]
+    core = [f for f in kept if M.loc[f, "stability"] == 1.0]
 
     # ---- report -----------------------------------------------------------
     outdir.mkdir(parents=True, exist_ok=True)
@@ -316,8 +364,15 @@ def main() -> None:
     print(M.verdict.value_counts().to_string())
     print(f"\n{'='*74}\nKEEP ({len(kept)})\n{'='*74}")
     show = ["block", "rel_split", "rel_movie", "level_rho", "instr_rho",
-            "rho_density", "max_abs_rho_kept"]
+            "rho_density", "max_abs_rho_kept", "stability"]
     print(M.loc[kept, show].round(3).to_string())
+    print(f"\nthreshold stability over {len(combos)} settings: "
+          f"kept-set size {min(sizes)}-{max(sizes)}")
+    print(f"  stability == 1.00 (kept under every setting): {len(core)} of {len(kept)}")
+    for f in sorted(kept, key=lambda f: M.loc[f, "stability"]):
+        s = M.loc[f, "stability"]
+        if s < 0.6:
+            print(f"  WEAK {s:.2f}  {f}  (membership depends on the thresholds)")
     print(f"\nwrote {dest}")
     print("\npaste into make_features.py:\n")
     print("KEEP: tuple[str, ...] = (")
