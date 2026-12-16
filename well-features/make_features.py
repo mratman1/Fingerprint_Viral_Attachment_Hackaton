@@ -108,6 +108,8 @@ Usage:
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 import time
 from pathlib import Path
@@ -638,6 +640,47 @@ def feature_columns(df: pd.DataFrame) -> list[str]:
             and not c.startswith(("cov_", "n_seg_", "n_run_", "n_exit_", "n_trk"))]
 
 
+# constants that change the VALUES in the tables, as opposed to which
+# columns are selected.  check_constants.py perturbs the first four.
+VALUE_CONSTANTS = ("MIN_SEG_POINTS", "FRAC_DISTINCT_MIN", "RG_LOW_UM",
+                   "MIN_SUPPORT", "SPEED_LAG_S", "RG_T_S", "SIGMA_UM",
+                   "CI_LABELS", "CLASSES", "DESTS", "MOMS")
+
+
+def write_provenance(outdir: Path, window: str, feats: list[str],
+                     want_all: bool, tables: dict[str, list[str]]) -> dict:
+    """A sidecar saying which pipeline produced these tables.
+
+    Two runs with different constants, or a different KEEP tuple, give
+    different numbers under the same file names.  `pipeline_id` is a short
+    hash over this file's source, the value constants and the selected
+    columns, so a stale CSV can be told from a current one by comparing one
+    string.  No timestamp and no absolute path go in, so a rerun on the same
+    dataset reproduces this file byte for byte like the others.
+
+    The id covers this file's whole source, so a comment-only edit bumps it
+    too.  That is the safe direction: a changed id means "re-run and compare",
+    never "the numbers are fine".
+    """
+    src = Path(__file__).resolve().read_bytes()
+    consts = {k: list(v) if isinstance(v, tuple) else v
+              for k, v in ((c, globals()[c]) for c in VALUE_CONSTANTS)}
+    body = {
+        "window": window,
+        "columns": "all candidates" if want_all else "selected",
+        "n_features": len(feats),
+        "features": list(feats),
+        "value_constants": consts,
+        "source_sha256": hashlib.sha256(src).hexdigest(),
+        "tables": {n: len(c) for n, c in tables.items()},
+    }
+    body["pipeline_id"] = hashlib.sha256(
+        json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+    dest = outdir / f"provenance_{window}.json"
+    dest.write_text(json.dumps(body, indent=2, sort_keys=True) + "\n")
+    return body
+
+
 def main() -> None:
     args = sys.argv[1:]
     root = Path(next((a for a in args if not a.startswith("--")),
@@ -675,6 +718,10 @@ def main() -> None:
     for name, cols in tables.items():
         out[cols].round(6).to_csv(outdir / name, index=False)
         print(f"  {name:36s} {len(out)} x {len(cols)}")
+
+    prov = write_provenance(outdir, window, feats, want_all, tables)
+    print(f"  {('provenance_' + window + '.json'):36s} "
+          f"pipeline_id {prov['pipeline_id']}")
 
     print(f"\nwrote 3 tables to {outdir}")
     print(f"  {len(feats)} features ({'ALL candidates' if want_all else 'selected'}), "

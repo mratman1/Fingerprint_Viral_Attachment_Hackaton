@@ -45,6 +45,7 @@ guard: only the first is meant to enter a PCA or a model.
 | `results/covariates_t0_per_well.csv` | 23 × 23 | acquisition settings, QC rates, support counts per feature |
 | `results/feature_manifest_t0.csv` | 90 × 13 | every diagnostic behind every verdict, plus `stability` |
 | `results/constant_sensitivity_t0.csv` | 25 × 8 | each kept feature against each perturbed constant |
+| `results/provenance_t0.json` | — | `pipeline_id`, the value constants and the selected columns behind this run |
 
 The partition is exhaustive, so a column added later cannot silently vanish. Use
 `condition` (built from `variant` + `virus_state`) for the four experimental groups —
@@ -212,9 +213,37 @@ The only randomness is the movie split-half assignment, from
 `numpy.random.default_rng(--seed)`, default 0. Same seed, split count and dataset give
 byte-identical outputs.
 
+## Using the output
+
+The unit of analysis is the **well**: n = 23 at t0. Three things follow, and none of
+them is optional.
+
+**p > n.** 25 features on 23 wells. A PCA runs, but at most 22 components are
+non-degenerate and the loadings of the later ones are not estimable. Any classifier or
+regression fitted on all 25 will separate the conditions perfectly and mean nothing.
+Cross-validate by *well*, or stay descriptive.
+
+**Run it twice, on 25 and on the 13 stable features.** `stability` in the manifest says
+which are which. If the structure you find is in both, the threshold choices did not
+make it. If it is only in the 25, say so.
+
+**Density is a mediator, not a nuisance.** `cov_logdens` in the metadata table tracks
+condition closely — Wuhan reaches ~4.5× the spots per frame of the other conditions at a
+tenth of the inoculum — and five kept features correlate with it above |ρ| = 0.7
+(`rho_density` in the manifest). It sits on the causal path: more virions bound *is*
+part of what differs. So do not residualise by default — that deletes the biology with
+the artefact. Instead run the analysis both raw and density-residualised and report
+both. Structure that survives residualisation is not a dose effect; structure that does
+not may still be real, but the two explanations are no longer separable with these data.
+`rgT_fraclow_T1_mean` is the one kept feature whose density correlation *flips sign*
+between replicate groups, which makes it the most interesting column in the table.
+
+**Quote the `pipeline_id`** from `provenance_t0.json` in anything you circulate. Two
+runs with different constants or a different `KEEP` tuple produce different numbers
+under the same file names; the id is how a stale CSV is told from a current one.
+
 ## Scope
 
 These scripts measure and select. They perform **no inference about conditions**: no
-group comparison, no p-value, no effect size. The unit of analysis is the well (n = 23 at
-t0), and downstream work should keep it that way — pooling 73 617 tracks as independent
+group comparison, no p-value, no effect size. Pooling 73 617 tracks as independent
 samples would treat within-well variation as between-condition evidence.
