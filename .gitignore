@@ -234,6 +234,11 @@ __marimo__/
 # Cached unit tables, rebuilt from the dataset by code/features/
 /cache/
 
+# Local-only working folders: exploratory figures, and the frozen pre-cleanup
+# layout (analysis/, segmentation_test/, the two forked pipelines). Never pushed.
+/figures/
+/previous/
+
 # Generated analysis outputs (regenerate with the scripts in code/)
 *.png
 *.csv
