@@ -23,7 +23,7 @@ guard: only the first is meant to enter a PCA or a model.
 | `results/t0/metadata_t0_per_well.csv` | 23 × 12 | what each well is, plus `cov_logdens` (spots per frame — particle-*frames*) and `cov_logflux` (track starts per mm² per s — particle-*number*) |
 | `results/t0/covariates_t0_per_well.csv` | 23 × 23 | acquisition settings, QC rates, support counts per feature |
 | `results/t0/feature_manifest_t0.csv` | 87 × 15 | every diagnostic behind every verdict, plus `stability` and `compact` |
-| `results/t0/constant_sensitivity_t0.csv` | 22 × 11 | each kept feature against each perturbed constant |
+| `results/t0/constant_sensitivity_t0.csv` | 22 × 12 | the 21 kept features plus the one compact-only feature, against each of 11 perturbed constants |
 | `results/t0/provenance_t0.json` | — | `pipeline_id`, the value constants and the selected columns behind this run |
 
 The partition is exhaustive, so a column added later cannot silently vanish. Use
@@ -356,7 +356,7 @@ samples would treat within-well variation as between-condition evidence.
 | `results/30min/metadata_30min_per_well.csv` | 12 × 12 | what each well is, plus the density columns |
 | `results/30min/covariates_30min_per_well.csv` | 12 × 23 | acquisition settings, QC rates, support counts |
 | `results/30min/feature_manifest_30min.csv` | 87 × 15 | every diagnostic behind every verdict |
-| `results/30min/constant_sensitivity_30min.csv` | 20 × 11 | each kept feature against each perturbed constant |
+| `results/30min/constant_sensitivity_30min.csv` | 21 × 12 | the 20 kept features plus the one compact-only feature, against each of 11 perturbed constants |
 | `results/30min/provenance_30min.json` | — | `pipeline_id` and the constants behind this run |
 
 ## How it differs from t0

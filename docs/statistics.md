@@ -55,13 +55,28 @@ errors. Particle density is the case in point — it is on the causal path, not 
 nuisance, so the analysis is run both raw and `--adjust cov_logdens` and both are
 reported. See the density discussion in [`features.md`](features.md#using-the-output).
 
+## Which features separate which conditions
+
+![Standardised effect per feature and contrast](fig1_effect_heatmap.png)
+
+Each cell is how far apart two conditions are for one feature, in residual standard
+deviations so that all features share a scale; red means the first condition is higher,
+blue the second, and the scale is clipped at ±3. A dot marks a difference that survives
+permutation testing (10 000 reshuffles) with BH-FDR at 0.05. Rows are grouped by feature
+family: `seg_` per motion state, `run_` dwell times, `trk_` whole track, `rgT_`
+classification-free.
+
+Inactivation does not change the signature, but virus identity does. Omicron sits
+between the Wuhan and NL63 strains, and `seg_logD_free_med` flips sign between the Wuhan
+and NL63 contrasts, which is what makes it one of the strongest discriminators.
+
 ## Figures — `plot_t0_results.py`
 
 Reuses the loaders and transforms of `t0_condition_tests.py`, and reads that script's
 output folder.
 
-- `fig1_effect_heatmap.png` — standardised effect (difference / residual SD) for every
-  feature × pairwise contrast; a dot marks permutation FDR < 0.05.
+- `fig1_effect_heatmap.png` — the figure above: standardised effect (difference /
+  residual SD) for every feature × pairwise contrast; a dot marks permutation FDR < 0.05.
 - `fig2_condition_vs_batch.png` — partial η² of condition against imaging session, per
   feature. The diagonal is the honest reading: a feature above it is explained more by
   when it was imaged than by what was in the well.

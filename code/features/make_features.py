@@ -7,14 +7,18 @@ folder regenerates an identical CSV with:
 
     python3 -I make_features.py <dataset_root> [--window=t0|30min]
 
-Writes three tables into ../../results/<window>/ (override with --outdir), all
+Writes four tables into ../../results/<window>/ (override with --outdir), all
 keyed on well_id and all one row per well:
 
-    features_<window>_per_well.csv     the selected observables, and nothing else
-    metadata_<window>_per_well.csv     what each well IS, plus the two density
-                                       columns (see cov_* note below)
-    covariates_<window>_per_well.csv   acquisition settings, QC rates and the
-                                       support counts behind each feature
+    features_<window>_per_well.csv         the selected observables, nothing else
+    features_<window>_compact_per_well.csv the stricter 8-feature set, for fitting
+    metadata_<window>_per_well.csv         what each well IS, plus the two density
+                                           columns (see cov_* note below)
+    covariates_<window>_per_well.csv       acquisition settings, QC rates and the
+                                           support counts behind each feature
+
+and provenance_<window>.json beside them: the pipeline_id to quote, the value
+of every hand-chosen constant, and the columns this run selected.
 
 -------------------------------------------------------------------------------
 WHAT A FEATURE IS HERE
@@ -123,6 +127,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"     # <repo>/results/<window>/, override --outdir
+DATASET_DEFAULT = HERE.parents[1] / "SARS2_surface_dynamics_hackathon"
 
 # --------------------------------------------------------------------------
 # constants
@@ -288,8 +293,8 @@ KEEP_30MIN: tuple[str, ...] = (
 # |rho| <= 0.73 and leave a workable wells-to-features ratio.  It is NOT
 # a subset of KEEP: the greedy walk drops a hub and then admits features
 # the hub would have absorbed, which here swaps trk_logdur_med for
-# trk_logdur_mean.  Regenerate both with select_features.py.
-COMPACT_RED_MAX = 0.75
+# trk_logdur_mean.  Regenerate both with select_features.py, whose
+# --compact-red-max carries that 0.75.
 KEEP_COMPACT_T0: tuple[str, ...] = (
     "trk_straight_mean",
     "run_rmst_directed_T0p4",
@@ -890,7 +895,7 @@ def write_provenance(outdir: Path, window: str, feats: list[str],
 def main() -> None:
     args = sys.argv[1:]
     root = Path(next((a for a in args if not a.startswith("--")),
-                     "../../SARS2_surface_dynamics_hackathon")).resolve()
+                     DATASET_DEFAULT)).resolve()
     window = set_window(next((a.split("=", 1)[1] for a in args
                               if a.startswith("--window=")), "t0"))
     limit = next((int(a.split("=", 1)[1]) for a in args if a.startswith("--movies=")), None)

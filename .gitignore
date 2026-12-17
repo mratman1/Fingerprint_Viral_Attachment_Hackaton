@@ -234,8 +234,8 @@ __marimo__/
 # Cached unit tables, rebuilt from the dataset by code/features/
 /cache/
 
-# Local-only working folders: exploratory figures, and the frozen pre-cleanup
-# layout (analysis/, segmentation_test/, the two forked pipelines). Never pushed.
+# Local-only working folders: exploratory figures, and each author's own
+# pre-submission working copy. Never pushed.
 /figures/
 /previous/
 
@@ -243,11 +243,12 @@ __marimo__/
 *.png
 *.csv
 
-# ...except the per-well tables, which ARE the deliverable
+# ...except the per-well tables, which ARE the deliverable, and the one figure
+# docs/ embeds (added with `git add -f`)
 !/results/t0/*.csv
 !/results/30min/*.csv
+!/docs/*.png
 
 # Not published
 /SARS2_surface_dynamics_hackathon/classes_fraction_dwelltime/
 /SARS2_surface_dynamics_hackathon/analysis_diffusion_MR/
-!/statistical_analysis/t0_stats_out/fig1_effect_heatmap.png

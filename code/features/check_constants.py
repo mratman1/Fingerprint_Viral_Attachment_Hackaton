@@ -119,7 +119,7 @@ def quiet_build(root: Path, window: str):
 def main() -> None:
     args = sys.argv[1:]
     root = Path(next((a for a in args if not a.startswith("--")),
-                     "../../SARS2_surface_dynamics_hackathon")).resolve()
+                     mf.DATASET_DEFAULT)).resolve()
     window = mf.set_window(next((a.split("=", 1)[1] for a in args
                                  if a.startswith("--window=")), "t0"))
     rebuild = "--rebuild" in args

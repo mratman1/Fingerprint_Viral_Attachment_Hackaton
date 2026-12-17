@@ -15,15 +15,18 @@ Drawn as a flow, not as bars, because that is what the numbers are: one stream,
 thinning.  Bars of the same counts invite reading them as independent
 quantities, when each is only what is left of the one before.
 
-Two hues, asking two different questions.  BLUE: is this a MEASUREMENT at all
--- does it reproduce across split halves of a well's movies, does it survive
-movie-resampling and a change of weighting.  ORANGE: does this measurement
+Colours are the slide deck's: CORAL asks is this a MEASUREMENT at all -- does
+it reproduce across split halves of a well's movies, does it survive
+movie-resampling and a change of weighting.  PURPLE asks does this measurement
 DUPLICATE one already kept?  Nothing is judged unreliable there; the
-information survives in the partner that absorbed it.
+information survives in the partner that absorbed it.  MAGENTA is what is
+still in the running.
 
-A gate that rejects nothing is not drawn -- at t0 that is the frame-interval
-check and the support floor.  They are named under the figure, because a gate
-rejecting nothing is a result, not an omission.
+A rejected flow stops one column right of the gate that rejected it, so how
+far right a node sits is how late it was decided, and only the survivors cross
+the full width.  A gate that rejects nothing is not drawn at all -- at t0 the
+frame-interval check and the support floor; the step table in docs/features.md
+keeps them, because a gate rejecting nothing is a result, not an omission.
 """
 from __future__ import annotations
 
@@ -60,7 +63,6 @@ STEPS = [
 DX = 1.95         # x between node columns
 OUT = 1.5         # extra x the survivors run past the last reject
 NW = 0.13         # width of a node bar
-GAP = 3.0         # feature-units between the stream and a reject stub
 GAP2 = 6.5        # drawn units between the nodes of the last column
 S = 0.62          # drawn units per feature: a leaner stream, more air
 
@@ -93,33 +95,30 @@ def smooth(xs, knots):
 
 
 def ribbon(ax, x0, x1, top, bottom, colour, z=3, edge=False):
-    xs = np.linspace(x0, x1, 400)
+    xs = np.linspace(x0, x1, 180)
     ax.fill_between(xs, smooth(xs, bottom), smooth(xs, top), color=colour,
                     edgecolor=BG if edge else "none",
                     lw=1.2 if edge else 0, zorder=z)
 
 
 def funnel(window: str):
-    """(steps that rejected something, n_candidates, n_kept, n_compact, skipped)."""
+    """(steps that rejected something, n_candidates, n_kept, n_compact)."""
     man = RESULTS / window / f"feature_manifest_{window}.csv"
     if not man.exists():
         sys.exit(f"missing {man} -- run select_features.py first")
     m = pd.read_csv(man)
     counts = m.verdict.value_counts()
-    rows, skipped, left = [], [], len(m)
+    rows, left = [], len(m)
     for verdict, name, gate, colour in STEPS:
         d = int(counts.get(verdict, 0))
         if d == 0:                       # rejected nothing, so it draws nothing
-            skipped.append(name)
             continue
         rows.append((name, gate, d, left, left - d, colour))
         left -= d
     kept = int(counts.get("KEEP", 0))
     if left != kept:                     # the verdicts must partition the candidates
         sys.exit(f"{window}: funnel ends at {left} but {kept} are marked KEEP")
-    main = set(m.loc[m.verdict == "KEEP", "feature"])
-    comp = set(m.loc[m.compact, "feature"])
-    return rows, len(m), kept, len(comp), len(comp & main), skipped
+    return rows, len(m), kept, int(m.compact.sum())
 
 
 def node(ax, x, y, h, colour, z=5):
@@ -128,7 +127,7 @@ def node(ax, x, y, h, colour, z=5):
 
 
 def draw(ax, window: str):
-    rows, n0, kept, n_compact, both, skipped = funnel(window)
+    rows, n0, kept, n_compact = funnel(window)
     *quality, red = rows                      # the last split is redundancy
     X = [i * DX for i in range(len(quality) + 2)]
     x_out = X[-1]
@@ -170,7 +169,7 @@ def draw(ax, window: str):
                     fontsize=9.5, color=MUTED, zorder=6)
 
     # ---- the last split: one surviving set per redundancy threshold ----
-    _, gate_red, drop_red, v_in, _, _ = red
+    drop_red, v_in = red[2], red[3]
     xa = X[-2] + NW
     ribbon(ax, xa, x_keep, [(xa, 0.0), (x_keep, slot["kept"])],
            [(xa, t(kept)), (x_keep, slot["kept"] + t(kept))], tint(QUALITY, 0.45))
@@ -215,14 +214,14 @@ def draw(ax, window: str):
     ax.set_ylim(-20, depth)
     ax.invert_yaxis()
     ax.axis("off")
-    return skipped, n0, kept, n_compact
+    return n0, kept
 
 
 def main() -> None:
     window = next((a.split("=", 1)[1] for a in sys.argv[1:]
                    if a.startswith("--window=")), "t0")
     fig, ax = plt.subplots(figsize=(10.4, 5.2))
-    _, n0, kept, _ = draw(ax, window)
+    n0, kept = draw(ax, window)
 
     # one line of text above the diagram, nothing below it: the wells, the
     # gates that rejected nothing and the thresholds are all in docs/features.md

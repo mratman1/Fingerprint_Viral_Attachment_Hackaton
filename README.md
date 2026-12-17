@@ -14,7 +14,8 @@ Omicron BA.1) and HCoV-NL63 (active, heat-inactivated) on Calu-3 and LLC cells.
 **The approach in one line:** one feature vector per well, selected without ever
 looking at the virus labels, then condition-aware analysis on top of it.
 
-The unit of analysis is the **well in one acquisition window** (23 wells; t0, +30 min, +60 min).
+The unit of analysis is the **well in one acquisition window**: 23 wells at t0, 12 of them
+imaged again at +30 min (one of those a third time at +60 min, too few to analyse).
 Movies and tracks within a well are not independent, so they are never counted as replicates.
 Methods are documented in [`docs/`](docs/).
 
@@ -35,9 +36,10 @@ results/t0/  results/30min/         the per-well tables these produce (committed
 docs/                               how each method works, and why
 ```
 
-Python ≥ 3.10 with `numpy`, `pandas`, `pyarrow`; plus `matplotlib` for
-`code/distinguishability/`, `scikit-learn` for `lda.py`, and `statsmodels` for
-`code/statistics/`. Figures and caches are git-ignored — rerun to regenerate them.
+Python ≥ 3.10. `numpy` and `pandas` throughout, `pyarrow` for the feature cache,
+`matplotlib` for anything that draws, `scikit-learn` for `lda.py`, and `scipy` +
+`statsmodels` for `code/statistics/`. Figures and caches are git-ignored — rerun to
+regenerate them.
 
 ## Run it
 
@@ -70,7 +72,8 @@ python3 -I plot_selection_funnel.py --svg                     #  the funnel figu
   and reports whether the wells keep their order, into
   `constant_sensitivity_<window>.csv`.
 - **`plot_selection_funnel.py`** draws the funnel — 87 candidates to 21 or 8, step by
-  step, both windows — from the manifests alone. It reads no dataset.
+  step — from the manifests alone; it reads no dataset. One window per run
+  (`--window=30min` for the other), `--svg` also writes the copy `docs/` embeds:
   [`docs/selection_funnel.svg`](docs/selection_funnel.svg)
 
 ### 2 · Do the conditions separate? — `code/distinguishability/`

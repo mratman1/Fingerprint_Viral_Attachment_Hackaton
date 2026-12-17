@@ -211,7 +211,7 @@ def main() -> None:
 
     root = Path(next((a for a in args if not a.startswith("--")
                       and not a.replace(".", "").replace("-", "").isdigit()),
-                     "../../SARS2_surface_dynamics_hackathon")).resolve()
+                     mf.DATASET_DEFAULT)).resolve()
     window = mf.set_window(next((a.split("=", 1)[1] for a in args
                                 if a.startswith("--window=")), "t0"))
     splits = int(next((a.split("=", 1)[1] for a in args if a.startswith("--splits=")), 20))
