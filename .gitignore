@@ -225,15 +225,22 @@ __marimo__/
 # macOS
 .DS_Store
 
-# Hackathon data (keep local, do not upload)
+# Hackathon data (the organisers'; keep local, do not upload)
 /SARS2_surface_dynamics_hackathon/wells/
 /SARS2_surface_dynamics_hackathon/tables/
 /SARS2_surface_dynamics_hackathon/metadata/
 *.parquet
 
-# Generated analysis outputs (figures and tables; regenerate with analysis/*.py)
+# Cached unit tables, rebuilt from the dataset by code/features/
+/cache/
+
+# Generated analysis outputs (regenerate with the scripts in code/)
 *.png
 *.csv
+
+# ...except the per-well tables, which ARE the deliverable
+!/results/t0/*.csv
+!/results/30min/*.csv
 
 # Not published
 /SARS2_surface_dynamics_hackathon/classes_fraction_dwelltime/

@@ -5,10 +5,10 @@ ONE FILE, ONE COMMAND.  It reads nothing but the read-only dataset folder --
 no caches, no outputs of other scripts -- so a colleague with the same data
 folder regenerates an identical CSV with:
 
-    python3 -I make_features.py <dataset_root>
+    python3 -I make_features.py <dataset_root> [--window=t0|30min]
 
-Writes three tables into ./results/ (override with --outdir), all keyed on
-well_id and all one row per well:
+Writes three tables into ../../results/<window>/ (override with --outdir), all
+keyed on well_id and all one row per well:
 
     features_<window>_per_well.csv     the selected observables, and nothing else
     metadata_<window>_per_well.csv     what each well IS, plus the two density
@@ -104,8 +104,8 @@ QC APPLIED (same rules as the rest of the project)
     form no class block of their own
 
 Usage:
-    python3 -I make_features.py <dataset_root> [--window=t0] [--all]
-                                [--out=PATH] [--movies=N]
+    python3 -I make_features.py <dataset_root> [--window=t0|30min] [--all]
+                                [--outdir=PATH] [--movies=N]
 
     --all      write every candidate feature, not just the selected ones
     --movies=N debug: only the first N movies
@@ -120,6 +120,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE.parents[1] / "results"     # <repo>/results/<window>/, override --outdir
 
 # --------------------------------------------------------------------------
 # constants
@@ -174,13 +177,17 @@ SEG_Q = {"logD": True, "alpha": False, "mss": False,
 # frames to call one, so the curve is flat and the RMST is the horizon
 # itself in every well.
 TRUNC_FRAME = 0           # a track starting at or before this was already running
-# Re-derived for THIS window by the same rule (largest round tau at which
-# every well still has >= MIN_SUPPORT runs at risk): CI 2 s, free 2 s.
-# `directed` has no valid tau here at all -- the thinnest well has 6 runs
-# at risk at 0.5 s and none at 1 s -- so the value below is the largest
-# round horizon that is estimable anywhere, and the support floor NaNs the
-# column in the thin wells, after which the sparse gate drops it.
-RMST_TAU_S = {"CI": 2.0, "free": 2.0, "directed": 0.5}
+
+# tau is re-derived per WINDOW, by that same rule, because the two windows do
+# not hold the same amount of data.  At 30min `directed` has no valid tau at
+# all -- the thinnest well has 6 runs at risk at 0.5 s and none at 1 s -- so
+# the value below is merely the largest round horizon estimable anywhere, and
+# the support floor then NaNs the column in the thin wells, after which the
+# sparse gate drops it.  Directed dwell is not measurable at 30min.
+RMST_TAU_S_BY_WINDOW = {
+    "t0":    {"CI": 5.0, "free": 2.0, "directed": 0.4},
+    "30min": {"CI": 2.0, "free": 2.0, "directed": 0.5},
+}
 
 # `unclassified` NEVER yields a class-resolved measure.  It is not a motion
 # state, it is DC-MSS declining to call one -- overwhelmingly on short, dim,
@@ -214,13 +221,45 @@ def _tlab(T: float) -> str:
 RGT_COLS = tuple(f"rgT_logRg_{_tlab(T)}" for T in RG_T_S)
 
 # --------------------------------------------------------------------------
-# The selected feature set.  Empty = nothing selected yet; --all is then
-# implied.  select_features.py prints a ready-to-paste replacement for this
-# tuple together with ../results/feature_manifest_<window>.csv, which records
-# exactly why each candidate was kept or dropped.
+# The selected feature set, PER WINDOW.  Empty = nothing selected yet; --all
+# is then implied.  select_features.py prints a ready-to-paste replacement
+# for the tuple of the window it was run on, together with
+# results/<window>/feature_manifest_<window>.csv, which records exactly why
+# each candidate was kept or dropped.
+#
+# The two windows are selected from scratch, not frozen from t0: freezing the
+# t0 list at 30min would ship columns that do not pass that window's own
+# checks.  Only 6 of the 20 names agree, which is a statement about which
+# member of a correlated family wins, not about reproducibility -- see
+# docs/METHODS.md.
 # --------------------------------------------------------------------------
-# frozen 2026-12-16 from results/feature_manifest_t0.csv
-KEEP: tuple[str, ...] = (
+# frozen 2026-12-16 from results/t0/feature_manifest_t0.csv
+KEEP_T0: tuple[str, ...] = (
+    "trk_straight_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
+    "rgT_fraclow_T1_mean",
+    "trk_logdur_med",
+    "seg_logD_free_med",
+    "seg_mss_CI_var",
+    "trk_straight_var",
+    "seg_logRg_free_mean",
+    "trk_fracfree_mean",
+    "rgT_logRg_T1_var",
+    "rgT_logRg_T0p1_med",
+    "rgT_logRg_T5_mean",
+    "rgT_logRg_T5_var",
+    "run_rmst_CI_T5",
+    "seg_aniso_CI_med",
+    "rgT_logRg_T5_med",
+    "seg_mss_free_mean",
+    "seg_logRg_free_med",
+    "seg_alpha_free_mean",
+    "seg_mss_free_var",
+)
+
+# frozen 2026-12-16 from results/30min/feature_manifest_30min.csv
+KEEP_30MIN: tuple[str, ...] = (
     "seg_logD_free_med",
     "trk_logdur_mean",
     "trk_nseg_mean",
@@ -251,7 +290,18 @@ KEEP: tuple[str, ...] = (
 # the hub would have absorbed, which here swaps trk_logdur_med for
 # trk_logdur_mean.  Regenerate both with select_features.py.
 COMPACT_RED_MAX = 0.75
-KEEP_COMPACT: tuple[str, ...] = (
+KEEP_COMPACT_T0: tuple[str, ...] = (
+    "trk_straight_mean",
+    "run_rmst_directed_T0p4",
+    "seg_logD_CI_mean",
+    "rgT_fraclow_T1_mean",
+    "trk_logdur_mean",
+    "seg_logD_free_med",
+    "rgT_logRg_T5_var",
+    "seg_mss_free_mean",
+)
+
+KEEP_COMPACT_30MIN: tuple[str, ...] = (
     "seg_logD_free_med",
     "trk_logdur_mean",
     "trk_straight_med",
@@ -261,6 +311,39 @@ KEEP_COMPACT: tuple[str, ...] = (
     "rgT_logRg_T5_mean",
     "trk_fracdir_mean",
 )
+
+KEEP_BY_WINDOW = {"t0": KEEP_T0, "30min": KEEP_30MIN}
+KEEP_COMPACT_BY_WINDOW = {"t0": KEEP_COMPACT_T0, "30min": KEEP_COMPACT_30MIN}
+WINDOWS = tuple(KEEP_BY_WINDOW)
+
+# The three window-dependent constants, resolved for the default window.
+# Everything downstream reads these module-level names, so set_window() is
+# the single place the window enters.
+WINDOW = "t0"
+RMST_TAU_S = RMST_TAU_S_BY_WINDOW[WINDOW]
+KEEP = KEEP_T0
+KEEP_COMPACT = KEEP_COMPACT_T0
+
+
+def set_window(window: str) -> str:
+    """Point the window-dependent constants at `window`, and return it.
+
+    Call this before anything else in a run.  The t0 and 30min pipelines were
+    two copies of this file until they were merged; the ONLY things that ever
+    differed are the three constants rebound here (and the perturbation range
+    in check_constants.py, which follows RMST_TAU_S).  Everything else -- the
+    feature definitions, the five selection checks, the thresholds -- is
+    shared, so a fix made once is made for both windows.
+    """
+    global WINDOW, RMST_TAU_S, KEEP, KEEP_COMPACT
+    if window not in KEEP_BY_WINDOW:
+        raise SystemExit(f"unknown --window={window!r}; "
+                         f"known windows: {', '.join(WINDOWS)}")
+    WINDOW = window
+    RMST_TAU_S = RMST_TAU_S_BY_WINDOW[window]
+    KEEP = KEEP_BY_WINDOW[window]
+    KEEP_COMPACT = KEEP_COMPACT_BY_WINDOW[window]
+    return window
 
 
 # ==========================================================================
@@ -807,12 +890,13 @@ def write_provenance(outdir: Path, window: str, feats: list[str],
 def main() -> None:
     args = sys.argv[1:]
     root = Path(next((a for a in args if not a.startswith("--")),
-                     "SARS2_surface_dynamics_hackathon")).resolve()
-    window = next((a.split("=", 1)[1] for a in args if a.startswith("--window=")), "30min")
+                     "../../SARS2_surface_dynamics_hackathon")).resolve()
+    window = set_window(next((a.split("=", 1)[1] for a in args
+                              if a.startswith("--window=")), "t0"))
     limit = next((int(a.split("=", 1)[1]) for a in args if a.startswith("--movies=")), None)
     want_all = "--all" in args or not KEEP
     outdir = Path(next((a.split("=", 1)[1] for a in args if a.startswith("--outdir=")),
-                       Path(__file__).resolve().parent / "results"))
+                       RESULTS / window))
 
     if not root.exists():
         sys.exit(f"dataset root not found: {root}")

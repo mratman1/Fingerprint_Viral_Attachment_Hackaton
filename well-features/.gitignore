@@ -1,7 +1,0 @@
-__pycache__/
-cache/
-*.pyc
-
-# The repository root ignores *.csv, to keep the raw dataset out of git.
-# These four are the deliverable of this folder and must be tracked.
-!results/*.csv

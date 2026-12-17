@@ -48,23 +48,36 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import make_features as mf      # noqa: E402
 
-CACHE = HERE / "cache"
-RESULTS = HERE / "results"
+CACHE = HERE.parents[1] / "cache"
+RESULTS = HERE.parents[1] / "results"   # <repo>/results/<window>/
 
-#   name                     attribute            values to try
-PERTURB = [
-    ("MIN_SEG_POINTS",       "MIN_SEG_POINTS",    (4, 6),       "RAW"),
-    ("FRAC_DISTINCT_MIN",    "FRAC_DISTINCT_MIN", (0.08, 0.15), "RAW"),
-    ("RG_LOW_UM",            "RG_LOW_UM",         (0.08, 0.12), "trk"),
-    ("MIN_SUPPORT",          "MIN_SUPPORT",       (40, 60),     "support"),
-    # the horizons, halved and doubled.  Both ends stay inside what the data
-    # support: at 2x CI the thinnest well still has runs at risk, and at
-    # 0.5x `directed` still sees exits (below ~0.3 s it would not).
-    ("RMST_TAU_S",           "RMST_TAU_S",
-     ({"CI": 1.0, "free": 1.0, "directed": 0.45},
-      {"CI": 3.0, "free": 3.0, "directed": 0.6}),              "recollapse"),
-    ("TRUNC_FRAME",          "TRUNC_FRAME",       (2,),         "RAW"),
-]
+# The horizons, halved and doubled -- the one perturbation that is itself
+# window-dependent, because it has to stay inside what each window supports.
+# At t0, 2x CI still leaves the thinnest well runs at risk and 0.5x still
+# lets `directed` see exits (below ~0.3 s it would not).  The 30min window
+# holds a fifth of the movies, so its own tau is smaller and so is the range
+# around it.
+RMST_PERTURB_BY_WINDOW = {
+    "t0":    ({"CI": 2.5, "free": 1.0, "directed": 0.35},
+              {"CI": 10.0, "free": 4.0, "directed": 0.6}),
+    "30min": ({"CI": 1.0, "free": 1.0, "directed": 0.45},
+              {"CI": 3.0, "free": 3.0, "directed": 0.6}),
+}
+
+
+def perturbations(window: str):
+    """The constants to perturb: name, mf attribute, values, how to recompute."""
+    return [
+        ("MIN_SEG_POINTS",    "MIN_SEG_POINTS",    (4, 6),       "RAW"),
+        ("FRAC_DISTINCT_MIN", "FRAC_DISTINCT_MIN", (0.08, 0.15), "RAW"),
+        ("RG_LOW_UM",         "RG_LOW_UM",         (0.08, 0.12), "trk"),
+        ("MIN_SUPPORT",       "MIN_SUPPORT",       (40, 60),     "support"),
+        ("RMST_TAU_S",        "RMST_TAU_S",
+         RMST_PERTURB_BY_WINDOW[window],                         "recollapse"),
+        ("TRUNC_FRAME",       "TRUNC_FRAME",       (2,),         "RAW"),
+    ]
+
+
 RHO_WARN = 0.95
 
 
@@ -106,9 +119,9 @@ def quiet_build(root: Path, window: str):
 def main() -> None:
     args = sys.argv[1:]
     root = Path(next((a for a in args if not a.startswith("--")),
-                     "../SARS2_surface_dynamics_hackathon")).resolve()
-    window = next((a.split("=", 1)[1] for a in args
-                   if a.startswith("--window=")), "30min")
+                     "../../SARS2_surface_dynamics_hackathon")).resolve()
+    window = mf.set_window(next((a.split("=", 1)[1] for a in args
+                                 if a.startswith("--window=")), "t0"))
     rebuild = "--rebuild" in args
     t_start = time.time()
 
@@ -137,7 +150,7 @@ def main() -> None:
           f"({len(mf.KEEP)} main + {len(keep)-len(mf.KEEP)} compact-only)\n")
 
     out = {}
-    for name, attr, values, how in PERTURB:
+    for name, attr, values, how in perturbations(window):
         old = getattr(mf, attr)
         for v in values:
             label = (f"{name}={'/'.join(str(v[c]) for c in mf.CLASSES)}"
@@ -178,8 +191,10 @@ def main() -> None:
 
     D = pd.DataFrame(out)
     D.index.name = "feature"
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    dest = RESULTS / f"constant_sensitivity_{window}.csv"
+    outdir = Path(next((a.split("=", 1)[1] for a in args
+                        if a.startswith("--outdir=")), RESULTS / window))
+    outdir.mkdir(parents=True, exist_ok=True)
+    dest = outdir / f"constant_sensitivity_{window}.csv"
     D.round(4).to_csv(dest)
 
     pd.set_option("display.width", 200)

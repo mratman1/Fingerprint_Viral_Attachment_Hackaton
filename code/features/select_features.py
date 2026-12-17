@@ -3,8 +3,8 @@ Which of make_features.py's candidate observables are actually measurable?
 
     python3 -I select_features.py <dataset_root> [--window=t0] [--splits=20]
 
-Writes  ../results/feature_manifest_<window>.csv  -- one row per candidate,
-every diagnostic that went into the decision -- and prints a ready-to-paste
+Writes  ../../results/<window>/feature_manifest_<window>.csv  -- one row per
+candidate, every diagnostic that went into the decision -- and prints a ready-to-paste
 KEEP tuple for make_features.py.
 
 -------------------------------------------------------------------------------
@@ -104,24 +104,23 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import make_features as mf      # noqa: E402
 
-CACHE = HERE / "cache"
-RESULTS = HERE / "results"      # override with --outdir
+CACHE = HERE.parents[1] / "cache"                 # git-ignored unit tables
+RESULTS = HERE.parents[1] / "results"   # <repo>/results/<window>/, --outdir overrides
 
 # a group needs at least this much relative spread in the frame interval
 # before a correlation against it means anything
 FI_SPREAD_MIN = 1.05
 MIN_GROUP = 5                      # wells needed for a within-group Spearman
-# Left at 5, as in the t0 pipeline, after testing 4: lowering it changes
-# nothing, because spearman() itself refuses fewer than 5 finite pairs and a
-# rank correlation on 4 points can take only a handful of values anyway.
-# CONSEQUENCE FOR THIS WINDOW: its 12 wells fall into three groups of four
-# (Calu-3 D1, Calu-3 D2, LLC D1), so check 2 and the density annotation
-# return NaN for EVERY feature and the NaN-safe gate skips them.  The 30min
-# selection therefore rests on checks 1a/1b/1c, redundancy and support only.
-# Nothing here has been shown to be free of a frame-interval trend; it has
-# simply not been testable.  The t0 run, where the check does work, rejected
-# nothing on it (max |instr_rho| 0.43 against a 0.6 gate), which is weak
-# reassurance and not a substitute.
+# Left at 5 after testing 4: lowering it changes nothing, because spearman()
+# itself refuses fewer than 5 finite pairs and a rank correlation on 4 points
+# can take only a handful of values anyway.  CONSEQUENCE AT 30min: its 12
+# wells fall into three groups of four (Calu-3 D1, Calu-3 D2, LLC D1), so
+# check 2 and the density annotation return NaN for EVERY feature and the
+# NaN-safe gate skips them.  The 30min selection therefore rests on checks
+# 1a/1b/1c, redundancy and support only -- nothing there has been SHOWN free
+# of a frame-interval trend, it has simply not been testable.  At t0, where
+# the check does work, it rejected nothing (max |instr_rho| 0.43 against a
+# 0.6 gate), which is weak reassurance and not a substitute.
 
 # Test 4: the grid the selection is replayed over to score threshold
 # stability.  One entry per --flag, in the order select() takes them.
@@ -212,8 +211,9 @@ def main() -> None:
 
     root = Path(next((a for a in args if not a.startswith("--")
                       and not a.replace(".", "").replace("-", "").isdigit()),
-                     "../SARS2_surface_dynamics_hackathon")).resolve()
-    window = next((a.split("=", 1)[1] for a in args if a.startswith("--window=")), "30min")
+                     "../../SARS2_surface_dynamics_hackathon")).resolve()
+    window = mf.set_window(next((a.split("=", 1)[1] for a in args
+                                if a.startswith("--window=")), "t0"))
     splits = int(next((a.split("=", 1)[1] for a in args if a.startswith("--splits=")), 20))
     rebuild = "--rebuild" in args
     seed = int(opt("seed", 0, int))
@@ -225,7 +225,7 @@ def main() -> None:
     COMPACT_RED = opt("compact-red-max", 0.75)
     MAX_MISSING = int(opt("max-missing", 0, int))
     outdir = Path(next((a.split("=", 1)[1] for a in args
-                        if a.startswith("--outdir=")), RESULTS))
+                        if a.startswith("--outdir=")), RESULTS / window))
 
     t_start = time.time()
     S, R, T = load_units(root, window, rebuild)

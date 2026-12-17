@@ -34,8 +34,8 @@
   ],
   "n_features": 20,
   "n_features_compact": 8,
-  "pipeline_id": "2815f67ccebf",
-  "source_sha256": "a5900d838f5a264588b633b805d07ec7e852f86922a794ae806b63614443f1e3",
+  "pipeline_id": "5ba365cef8e7",
+  "source_sha256": "45065ddbd962b82942eec39df3c0640b952a837c93a4cc5c263c7c0137cf6b00",
   "tables": {
     "covariates_30min_per_well.csv": 23,
     "features_30min_compact_per_well.csv": 9,
