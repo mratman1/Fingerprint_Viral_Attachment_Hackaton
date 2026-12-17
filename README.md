@@ -150,16 +150,18 @@ Caveats and the full tables: [`results/feature_analysis_t0.md`](results/feature_
 
 **Biological interpretation**
 
-- **Wuhan engages the surface most tightly** — lowest bound-state diffusivity, longest tracks, and
-  the highest particle density from a tenth of the inoculum: avid, multivalent attachment.
-- **Omicron BA.1 sits between Wuhan and NL63** on that same axis, despite sharing ACE2 with Wuhan.
-- **Inactivated NL63 is indistinguishable from active NL63** — nearly every LDA error is
-  active ↔ inactive. Inactivation does not change the surface-exploration signature.
-- **Cell line loads on a different axis** (spread of the radius of gyration, not diffusivity), so
-  virus and host surface are read out by different descriptors. **LLC was imaged in one session**,
-  so cell-line differences are confounded with batch.
-- **Density is a mediator, not a nuisance**: more virions bound is part of what differs, so it is
-  reported rather than residualised away.
+The observed differences may reflect variations in how viral particles engage with the
+host-cell surface before entry. Initial attachment, potentially facilitated by cofactors such
+as heparan sulfate (reported for both SARS-CoV-2 and HCoV-NL63), may influence particle
+retention and subsequent engagement with ACE2. In this context, residual mobility within
+confined and immobile states could provide insight into the degree of physical restriction
+following cell-surface engagement, while displacement heterogeneity among trajectories longer
+than 5 seconds may reflect differences in the consistency of these interactions. The distinct
+profiles of Wuhan, Omicron and NL63, as well as the cell-dependent differences observed for
+NL63, could therefore point to variations in their early interactions with the cellular
+environment. Perturbing heparan sulfate and independently quantifying viral attachment,
+internalisation and amplification would help determine whether these kinetic differences
+reflect distinct entry processes.
 
 ## Documentation
 
