@@ -1,4 +1,4 @@
-# Statistical analysis — does the fingerprint differ between conditions?
+# Does the fingerprint differ between conditions? Statistical analysis
 
 Takes the per-well feature tables from [`../well-features/`](../well-features) and tests the conditions **per feature** (linear models) and for the **whole fingerprint** (PERMANOVA). `t0_condition_tests.py` fits the models into `t0_stats_out/`; `plot_t0_results.py` draws the figures.
 
