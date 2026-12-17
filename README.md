@@ -14,6 +14,9 @@ Omicron BA.1) and HCoV-NL63 (active, inactivated) on Calu-3 and LLC cells.
 **The approach in one line:** one feature vector per well, selected without ever
 looking at the virus labels, then condition-aware analysis on top of it.
 
+**The write-up is [`report.pdf`](report.pdf)** — two pages, the whole argument. This
+README is how to reproduce it.
+
 The unit of analysis is the **well in one acquisition window**: 23 wells at t0, 12 of them
 imaged again at +30 min (one of those a third time at +60 min, too few to analyse).
 Movies and tracks within a well are not independent, so they are never counted as replicates.
@@ -34,6 +37,7 @@ code/feature_analysis/              PCA, LDA, clustering, best feature-pair sear
 code/statistics/                    per-feature tests and the whole-fingerprint test
 results/t0/  results/30min/         the per-well tables these produce (committed)
 docs/                               how each method works, and why
+report.pdf  report.tex              the submission write-up, and its source
 ```
 
 Python ≥ 3.10. `numpy` and `pandas` throughout, `pyarrow` for the feature cache,
@@ -172,9 +176,9 @@ reflect distinct entry processes.
 
 | file | what it covers |
 |---|---|
+| [`report.pdf`](report.pdf) | the submission write-up: dataset, state merge, feature selection, results, interpretation (source: `report.tex`) |
 | [`docs/features.md`](docs/features.md) | what a feature is, the five selection checks and their thresholds, the Kaplan–Meier dwell estimator, the constants sweep, how to use the two feature sets, and the 30 min window |
 | [`docs/feature_analysis.md`](docs/feature_analysis.md) | PCA, shrinkage LDA, clustering, the pair search, the three rankings and why F alone misleads |
 | [`docs/statistics.md`](docs/statistics.md) | the OLS model, Freedman–Lane permutations, every output table, and what the p-values are worth |
 | [`docs/feature_reference.pdf`](docs/feature_reference.pdf) | every selected feature: definition, units, class, caveats |
 | [`docs/biological_interpretation.pdf`](docs/biological_interpretation.pdf) | the mechanistic reading of the results: attachment factors, and what would test it |
-| [`report.pdf`](report.pdf) | the submission write-up: dataset, state merge, feature selection, results, interpretation (source: `report.tex`) |
