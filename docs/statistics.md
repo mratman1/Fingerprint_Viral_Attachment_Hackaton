@@ -53,7 +53,10 @@ anything. A covariate mostly explained by condition is collinear with it
 (VIF = 1/(1 − R²)); adjusting for it removes condition signal and inflates the standard
 errors. Particle density is the case in point — it is on the causal path, not a
 nuisance, so the analysis is run both raw and `--adjust cov_logdens` and both are
-reported. See the density discussion in [`features.md`](features.md#using-the-output).
+reported. The size of that choice, at t0: unadjusted, 11 of 21 features differ by
+condition (FDR < 0.05) and the fingerprint PERMANOVA gives R² = 0.31; adjusted for
+density, **1 of 21** survives and R² falls to 0.13. Density is not a nuisance one can
+remove and still have the experiment. See the density discussion in [`features.md`](features.md#using-the-output).
 
 ## Which features separate which conditions
 
