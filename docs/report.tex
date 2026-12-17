@@ -1,0 +1,133 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\setlist[itemize]{topsep=4pt,itemsep=3pt,parsep=0pt,leftmargin=1.1em}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{12pt}{5pt}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{9pt}{3pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+
+\begin{document}
+\thispagestyle{empty}
+
+\begin{center}
+  {\Large\bfseries Fingerprinting and Characterization of Viral Attachment}\\[5pt]
+  {Machine Learning for Microscopy Hackathon 3 \quad$\cdot$\quad Project 1.26}
+\end{center}
+\vspace{2pt}
+
+\section{Introduction}
+
+Our goal was to develop interpretable trajectory fingerprints to characterise early
+viral attachment and compare surface-interaction dynamics across viral variants and
+cell lines.
+
+\subsection{Dataset overview and challenges}
+
+The dataset contains single-particle trajectories of Wuhan, Omicron BA.1 and
+active/inactivated NL63, recorded on two cell lines and segmented into four motion
+states. All analyses use the 23 wells imaged at $t=0$; 12 of these were imaged again
+after 30~min and one after 60~min, too few to analyse.
+
+Key challenges:
+
+\begin{itemize}
+  \item \textbf{Limited sample size.} Trajectories within a well are not independent,
+        leaving only 23 experimental units for 7 virus--cell combinations.
+  \item \textbf{Batch confounding.} LLC and Calu-3 were imaged on different days, so
+        cell-line differences cannot be separated from differences in labelling,
+        microscope settings and virus batch.
+\end{itemize}
+
+\section{Grouping confined and immobile states}
+
+DC-MSS labels each segment by cutting one quantity, the MSS slope, at three
+thresholds. On QC-passed movies, the confined/free cut falls in a clear valley between
+two populations, but the immobile/confined cut splits the peak of a single unimodal
+distribution. Immobile and confined segments explore regions only about $1\sigma$ and
+$2\sigma$ wide, where $\sigma$ is the movie's localisation precision, so both sit at
+the noise floor, and a quarter of confined segments are indistinguishable from a
+static particle. Immobile occupancy also decreases with $\sigma$ ($r=-0.61$), and
+$\sigma$ differs between conditions, from about 22~nm for Wuhan to 95~nm for NL63, so
+the split partly reflects imaging quality. We therefore merge immobile and confined
+into a single ``arrested'' state.
+
+\section{Feature selection}
+
+We characterised each well using physical descriptors of particle mobility,
+confinement, trajectory shape, duration and state transitions. Dwell times are
+Kaplan--Meier estimates, which account for tracks that end while the particle is still
+in a given state.
+
+From 87 candidates we retained the features that are reproducible across movies of the
+same well, stable to how segments are weighted, not driven by acquisition settings such
+as frame rate or localisation precision, and not mutually redundant. None of these
+steps used condition labels, so the separation reported below was not built into the
+feature set. A permissive redundancy threshold leaves a comprehensive set of 21
+descriptors; a stricter one leaves a compact set of 8, seven of which are among the 21,
+used where overfitting is a risk.
+
+\section{Statistical and multivariate analysis}
+
+Both unsupervised (PCA) and supervised (LDA) analyses revealed clear differences
+between experimental conditions.
+
+\begin{itemize}
+  \item Three principal components captured 85--88\,\% of fingerprint variability, and
+        the leading axis tracked experimental condition without the labels ever being
+        used to build it ($\eta^2 = 0.81$, against 0.27 under shuffled labels).
+  \item Leave-one-well-out classification reached 74\,\% across seven conditions and
+        96\,\% after merging active and inactivated NL63, against a shuffled-label
+        baseline of 11--20\,\% ($p \le 0.005$).
+  \item Two features alone reached 78--87\,\% accuracy, tested against a null that
+        repeats the entire feature-pair search on shuffled labels ($p \le 0.0005$):
+        restricted-state diffusivity and spatial exploration heterogeneity.
+  \item Experimental condition explained 31\,\% of fingerprint variability after
+        accounting for imaging batch ($p < 0.001$).
+\end{itemize}
+
+Wells also differ in particle density, which varies with condition. Adjusting for
+density reduces the explained variance to 13\,\% and leaves 1 of 21 features
+individually significant. Since the number of attached particles is itself an
+attachment phenotype, this adjustment probably removes real signal along with the
+confound, but density and viral identity cannot be fully separated in this dataset.
+
+These results show that a small number of interpretable physical descriptors is enough
+to distinguish viral surface-interaction patterns.
+
+\section{Biological interpretation}
+
+Despite sharing ACE2 as their entry receptor, Wuhan, BA.1 and NL63 exhibit distinct
+surface-interaction dynamics. The two most informative features capture complementary
+properties: how strongly particle movement is restricted, and how consistently
+particles explore the cell surface.
+
+Wuhan exhibits the greatest physical restriction, while BA.1 shows intermediate
+mobility, closer to NL63. This does not follow from binding strength alone, since BA.1
+is reported to bind heparan sulfate (HS) more avidly than Wuhan yet is the more mobile
+of the two. Differences in viral surface proteins and in cellular HS organisation,
+including the number of simultaneous contacts a particle can make, may therefore
+contribute to the observed fingerprints.
+
+The differences between cell lines suggest a potential influence of the cellular
+environment, although imaging batch confounding limits this interpretation. Active and
+inactivated NL63 exhibit similar surface dynamics; the inactivation treatment is not
+documented in the dataset.
+
+Overall, our findings highlight the importance of early attachment dynamics beyond
+receptor recognition. Further experimental validation, in particular perturbation of
+HS, is needed to establish its role and to determine whether these differences
+influence viral entry and tropism.
+
+\end{document}
