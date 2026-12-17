@@ -1,7 +1,24 @@
 # Fingerprint_Viral_Attachment_Hackaton
 Microscopy Hackaton Submission 1.26 EPFL 
 
-## Repository structure
+
+# SARS-CoV-2 surface dynamics: trajectory fingerprinting hackathon
+Machine Learning for Microscopy Hackathon, task 1.26
+Team: [@e-messori](Elisa Messori), [@mratman1](Mateusz Ratman), [@alessandro697](Alessandro Rizzi), Frederic Leis, Parya Mortazavi.
+## Background
+
+Before a virus binds its entry receptor and starts entry, it can first engage attachment factors on the
+cell surface. Two viruses that share an entry receptor can therefore still attach to and explore the cell
+surface differently, and differences in attachment factors between cell types can contribute to tropism.
+
+## The task
+
+Build a **trajectory fingerprinting module**: code that turns the trajectories and their segmentation into
+physical descriptors and use them to find and compare characteristic patterns of surface interaction across
+**virus variants** and **cell lines**. The aim is to see how early attachment dynamics differ between
+virus-cell combinations and to generate hypotheses about the cell-surface factors behind the differences.
+
+## Folder structure
 
 ```
 ├── SARS2_surface_dynamics_hackathon/   dataset folder + exploratory analyses
