@@ -1,9 +1,9 @@
 """Does the data fall into 5 clusters, and which representation shows it best?
 
-    python clustering.py ../well-features/results/features_t0_per_well.csv
+    python clustering.py ../../results/t0/features_t0_per_well.csv
 
-Five conditions once the two NL63 arms are merged (nothing about UV should
-change how spike binds). So: run k-means with k=5 in each representation
+Five conditions once the two NL63 arms are merged (the inactivation treatment
+is undocumented, and the two arms behave alike). So: run k-means with k=5 in each representation
 WITHOUT showing it the labels, then ask how well the clusters it finds line up
 with the real conditions.
 

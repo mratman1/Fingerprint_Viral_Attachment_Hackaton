@@ -1,12 +1,13 @@
-# Distinguishability: PCA, LDA and the feature-pair search
+# Distinguishability: PCA, LDA, clustering and the feature-pair search
 
 How `code/feature_analysis/` asks whether the per-well fingerprints separate the
-conditions, and what each of the three answers is worth. Run instructions are in the
+conditions, and what each answer is worth. Run instructions are in the
 [root README](../README.md); the numbers for the t0 window are in
 [`results/feature_analysis_t0.md`](../results/feature_analysis_t0.md).
 
-All three read a per-well feature table from `results/<window>/` and the metadata
-table beside it, joined on `well_id`. The unit is the **well**: 23 at t0, 12 at 30 min.
+`pca.py`, `lda.py`, `separation.py` and `clustering.py` read a per-well feature table
+from `results/<window>/` and the metadata table beside it, joined on `well_id`;
+`trajectory_msd.py` reads the dataset's spot files instead. The unit is the **well**: 23 at t0, 12 at 30 min.
 Nothing here pools tracks — 73 617 tracks are not 73 617 samples, they are 23 wells.
 
 **Which feature table to pass.** The 21-feature set is for description (PCA,
@@ -90,6 +91,38 @@ percentile as the bar a winner must clear.
 Output: `separation.png` — the winning pair in its own units, the highest-F pair beside
 it for contrast, the top pairs against the null's 95th percentile, and the null
 histogram.
+
+## Clustering — `clustering.py`
+
+The counterpart to LDA. Instead of asking how well a model *told* the labels can
+recover them, it asks whether the wells group on their own: k-means with k = 5 (the two
+NL63 arms merged) in five representations — all 21 features, PCA in 2D and 3D, the LDA
+plane, and the winning feature pair — each scored against the true conditions by
+adjusted Rand index, AMI and NMI, with a 2000-shuffle null for the ARI.
+
+**The LDA row is circular unless it is out-of-fold.** LDA axes are built from the
+labels, so scoring them on label recovery flatters them. The script projects each well
+with a model fitted on the other 22 and reports that row; the in-sample row is printed
+beside it only to show the size of the flattery (0.850 against 0.912 at t0). PCA and
+the feature pair never see the labels at all, so their rows need no such treatment.
+
+Output: `clustering.png`.
+
+## One number from the raw tracks — `trajectory_msd.py`
+
+A check that bypasses the feature pipeline: it reads the spot files, computes one
+quantity per track, averages it over the well, and draws a bar per condition with one
+dot per well, so the spread the bar hides stays visible. `--metric msd` takes each
+track's mean squared displacement at the last lag it supports; `--metric fracfree`
+takes the fraction of each track's time in the DC-MSS free state.
+
+Two cautions. It applies its own QC to the spot files rather than reusing the feature
+pipeline's, so its track and movie totals differ slightly from those in
+[`features.md`](features.md). And the default metric is partly a measure of track
+length, since a track's MSD curve ends where the track does — pass `--lag-s` to compare
+every track at the same lag before claiming that one condition moves more than another.
+
+Outputs: `trajectory_msd.png`, `fraction_free.png`.
 
 ## What these can and cannot say
 
