@@ -19,10 +19,6 @@ New feature tables (features + metadata [+ covariates] [+ manifest]):
     # sensitivity analysis: adjust for one or more covariates
     python t0_condition_tests.py ... --adjust cov_logdens --out t0_stats_out_adj_dens
 
-Legacy single table (`Well_Sample` = <cell>_<day>_W<n>_<condition>):
-
-    python t0_condition_tests.py --csv measures_virus.csv
-
 Other options: --nperm 10000 (permutations), --seed 0.
 
 Model
@@ -42,7 +38,7 @@ useful one level down, e.g. movie-level features with a random intercept per
 well; see the notes in the thread.)
 
 Transforms: features whose name contains "frac" or starts with "occ_" are
-logit-transformed; legacy D_eff* / *duration* columns are log-transformed;
+logit-transformed;
 features already on a log scale (name contains "log") are left as they are and
 their contrasts are reported as fold changes exp(difference), assuming natural
 log.
@@ -105,22 +101,6 @@ META_COLS = ["well_id", "cell", "day", "cond", "batch"]
 # --------------------------------------------------------------------------- #
 # loading
 # --------------------------------------------------------------------------- #
-def load_legacy(path):
-    d = pd.read_csv(path)
-    parts = d["Well_Sample"].str.split("_", n=3, expand=True)
-    d["well_id"] = parts[0] + "_" + parts[1] + "_" + parts[2]
-    d["cell"], d["day"] = parts[0], parts[1]
-    d["cond"] = parts[3].str.replace("-", "_", regex=False)
-    d["batch"] = d["cell"] + "_" + d["day"]
-    feats = [
-        c for c in d.columns
-        if c not in META_COLS + ["Well_Sample"]
-        and np.issubdtype(d[c].dtype, np.number)
-        and not (c.endswith("_lo") or c.endswith("_hi") or c.startswith("n_"))
-    ]
-    return d, feats
-
-
 def load_tables(features, meta, covs=None, manifest=None):
     F = pd.read_csv(features)
     M = pd.read_csv(meta)
@@ -154,8 +134,6 @@ def transform(name, x):
     if "frac" in name or name.startswith("occ_"):
         p = np.clip(x, 1e-4, 1 - 1e-4)
         return np.log(p / (1 - p)), "logit"
-    if name.startswith("D_eff") or "duration" in name:
-        return np.log(x), "log"
     if "log" in name:
         return x, "already_log"
     return x, "none"
@@ -403,7 +381,6 @@ def permanova(d, feats, adjust, nperm, rng):
 # --------------------------------------------------------------------------- #
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--csv", help="legacy single table with a Well_Sample column")
     ap.add_argument("--features")
     ap.add_argument("--meta")
     ap.add_argument("--covs")
@@ -414,12 +391,9 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
 
-    if a.csv:
-        d, feats = load_legacy(a.csv)
-    elif a.features and a.meta:
-        d, feats = load_tables(a.features, a.meta, a.covs, a.manifest)
-    else:
-        ap.error("give --csv, or --features and --meta")
+    if not (a.features and a.meta):
+        ap.error("give --features and --meta")
+    d, feats = load_tables(a.features, a.meta, a.covs, a.manifest)
 
     for c in a.adjust:
         if c not in d.columns:

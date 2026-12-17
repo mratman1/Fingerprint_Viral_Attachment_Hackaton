@@ -8,8 +8,6 @@ t0_condition_tests.py (it reuses its loaders and transforms).
     python plot_t0_results.py \
         --features features_t0_per_well.csv --meta metadata_t0_per_well.csv \
         --results  unadjusted/                       # condition_anova.csv, contrasts_pooled.csv
-        [--lmm-contrasts movie_lmm_out/lmm_contrasts.csv]           # movie-level LMM, unadjusted
-        [--density-contrasts movie_lmm_density/contrasts_density_corrected.csv]
         --out figures
 
 Figures
@@ -211,8 +209,6 @@ def main(argv=None):
     ap.add_argument("--features", required=True)
     ap.add_argument("--meta", required=True)
     ap.add_argument("--results", required=True, help="folder with condition_anova.csv and contrasts_pooled.csv")
-    ap.add_argument("--lmm-contrasts")
-    ap.add_argument("--density-contrasts")
     ap.add_argument("--out", default="figures")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
