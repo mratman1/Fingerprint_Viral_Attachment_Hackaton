@@ -55,7 +55,7 @@ of the error: at 5 classes both sets miss a single well, and not the same one (2
 called Omicron; 8: one Calu-3 Wuhan well called Omicron).
 
 So the fingerprint separates **virus and cell line** cleanly, and does **not** reliably separate
-heat-inactivated NL63 from active NL63 — a negative result that is itself informative: inactivation
+inactivated NL63 from active NL63 — a negative result that is itself informative: inactivation
 does not change the surface-exploration signature the way a different virus does.
 
 ## 3. Best feature pair — exhaustive search with a search-level null

@@ -5,7 +5,7 @@ much of that separation is real.
 
 The experimental unit is the **well** (23 of them), never the movie: movies from
 one well are not independent of each other. Seven conditions = cell line x virus
-arm; `--classes 5` merges active and UV-inactivated NL63.
+arm; `--classes 5` merges active and inactivated NL63.
 
 ## The scripts
 
@@ -16,14 +16,14 @@ arm; `--classes 5` merges active and UV-inactivated NL63.
 | `separation.py` | which **pair** of real features does the work? | the 210/28-pair search is repeated on shuffled labels |
 | `clustering.py` | do the wells fall into 5 clusters on their own, and in which representation? | k-means never sees the labels; the LDA space is built out-of-fold |
 | `trajectory_msd.py` | one plain number from the raw tracks, per condition (`--metric msd` or `fracfree`) | one dot per well, so you see the spread the bar hides |
-| `feature_selection_diagram.py` | how 87 candidate features became 21 | reads the manifest, so the counts cannot drift from the pipeline |
 | `common.py` | not a script: the palette, the well table and the figure furniture the others share | one definition of a Wuhan well, one LDA model |
 
 The first four take a per-well feature table as their one argument and find
 `metadata_t0_per_well.csv` beside it. `trajectory_msd.py` reads the spot files
-instead, so it is independent of the feature pipeline, and
-`feature_selection_diagram.py` reads the feature manifest. All of them write
-only figures; every number goes to stdout.
+instead, so it is independent of the feature pipeline. All of them write only
+figures; every number goes to stdout. The selection funnel is not here: it is
+drawn by `code/features/plot_selection_funnel.py`, and the committed figure is
+[`docs/selection_funnel.pdf`](../../docs/selection_funnel.pdf).
 
 ## Running
 
@@ -43,10 +43,9 @@ python3 -I lda.py        $R/t0/features_t0_compact_per_well.csv
 python3 -I separation.py $R/t0/features_t0_compact_per_well.csv
 python3 -I clustering.py $R/t0/features_t0_compact_per_well.csv
 
-# these two take no feature table
+# takes no feature table
 python3 -I trajectory_msd.py --metric msd
 python3 -I trajectory_msd.py --metric fracfree
-python3 -I feature_selection_diagram.py
 ```
 
 Output lands in `results/feature_analysis/`, in a subfolder named after the
@@ -60,7 +59,6 @@ results/feature_analysis/
                   lda_weights_ranked.png  pca_3d.html
                   separation.png  clustering.png
   trajectories/   trajectory_msd.png  fraction_free.png
-  feature_selection.png
 ```
 
 `--classes 5` writes into the same `<n>_features` folder as the 7-class run,
@@ -132,7 +130,9 @@ above the two LLC NL63 arms. Cell line, not virus.
 
 Per track, the MSD at the last lag it supports; per well, the mean of that;
 per condition, a bar with the wells as dots. 73,751 tracks from the 222 t0
-movies that pass QC.
+movies that pass QC -- this script applies its own QC to the spot files instead
+of reusing the feature pipeline's, which is why those totals are not the 73 617
+tracks and 223 movies quoted in `docs/features.md`.
 
 **The default ranking is partly track length.** A track's MSD curve ends where
 the track does, and MSD grows with lag, so wells whose tracks last longer score

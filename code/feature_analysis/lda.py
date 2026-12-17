@@ -15,9 +15,9 @@ it is worth:
 Wells are the unit throughout, never movies: movies from one well are not
 independent of each other, and treating them as such inflates everything.
 
---classes 5 merges active and UV-inactivated NL63. Nothing about UV should
-change how spike binds, so if the two arms are genuinely alike, asking the
-model to split them is asking it to fit noise.
+--classes 5 merges active and inactivated NL63 -- the organisers do not
+document the inactivation treatment. If the two arms are genuinely alike,
+asking the model to split them is asking it to fit noise.
 
 Writes to out/:
     lda_scores.png     wells on LD1/LD2 and LD1/LD3, plus the permutation nulls

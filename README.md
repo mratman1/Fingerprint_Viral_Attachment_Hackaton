@@ -9,7 +9,7 @@ Before a virus binds its entry receptor it can first engage attachment factors o
 cell surface, so two viruses sharing a receptor may still explore the surface
 differently. **The task:** turn single-particle trajectories and their DC-MSS
 segmentation into physical descriptors, and use them to compare SARS-CoV-2 (Wuhan,
-Omicron BA.1) and HCoV-NL63 (active, heat-inactivated) on Calu-3 and LLC cells.
+Omicron BA.1) and HCoV-NL63 (active, inactivated) on Calu-3 and LLC cells.
 
 **The approach in one line:** one feature vector per well, selected without ever
 looking at the virus labels, then condition-aware analysis on top of it.
@@ -93,9 +93,8 @@ python3 -I clustering.py $R/t0/features_t0_per_well.csv
 python3 -I lda.py $R/t0/features_t0_compact_per_well.csv
 python3 -I lda.py $R/t0/features_t0_per_well.csv --classes 5 --out $R/feature_analysis/c5
 
-# these two take no feature table: the raw tracks, and the selection funnel
+# takes no feature table: straight from the raw tracks
 python3 -I trajectory_msd.py --metric msd        # or --metric fracfree
-python3 -I feature_selection_diagram.py
 ```
 
 - **`pca.py`** — unsupervised check: labels never used, and each axis is reported with
@@ -107,6 +106,12 @@ python3 -I feature_selection_diagram.py
 - **`separation.py`** — searches every feature pair for the one that separates the
   conditions best, ranked by leave-one-well-out accuracy, against a null that repeats
   the whole search on shuffled labels.
+- **`clustering.py`** — the unsupervised counterpart: k-means with k = 5 in five
+  representations, never shown the labels, scored against the true conditions by
+  adjusted Rand index with a shuffled-label null. Read the **out-of-fold** LDA row.
+- **`trajectory_msd.py`** — one plain number per condition straight from the spot
+  files (`--metric msd`, or `fracfree` for free-state time), drawn as a bar per
+  condition with one dot per well. Independent of the feature pipeline, own QC.
 
 The metadata table is found automatically beside the feature table. Pass the 21-feature
 set for description and the compact 8 for anything fitted.
@@ -168,6 +173,7 @@ reflect distinct entry processes.
 | file | what it covers |
 |---|---|
 | [`docs/features.md`](docs/features.md) | what a feature is, the five selection checks and their thresholds, the Kaplan–Meier dwell estimator, the constants sweep, how to use the two feature sets, and the 30 min window |
-| [`docs/feature_analysis.md`](docs/feature_analysis.md) | PCA, shrinkage LDA, the pair search, the three rankings and why F alone misleads |
+| [`docs/feature_analysis.md`](docs/feature_analysis.md) | PCA, shrinkage LDA, clustering, the pair search, the three rankings and why F alone misleads |
 | [`docs/statistics.md`](docs/statistics.md) | the OLS model, Freedman–Lane permutations, every output table, and what the p-values are worth |
 | [`docs/feature_reference.pdf`](docs/feature_reference.pdf) | every selected feature: definition, units, class, caveats |
+| [`docs/biological_interpretation.pdf`](docs/biological_interpretation.pdf) | the mechanistic reading of the results: attachment factors, and what would test it |
