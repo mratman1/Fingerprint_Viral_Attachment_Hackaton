@@ -19,10 +19,6 @@ fig1_effect_heatmap.png     standardized effect (difference / residual SD) for e
 fig2_condition_vs_batch.png partial eta^2 of condition vs imaging session per feature
 fig3_wells_key_features.png per-well values of six key features (colour = virus,
                             hollow = NL63 inactive, shape = imaging session)
-fig4_pca.png                PCA of the 25-feature fingerprint after removing session
-                            effects, with the features that load most on PC1 / PC2
-fig5_forest_density.png     fold changes (movie-level LMM) before and after the
-                            within-well density correction (needs the two optional files)
 """
 import argparse
 import os
@@ -210,91 +206,6 @@ def fig_wells(d, key, an, out):
     plt.close(fig)
 
 
-def fig_pca(d, feats, out):
-    conds, batches = order(d.cond, REF_COND), order(d.batch, REF_BATCH)
-    Z = np.column_stack([transform(f, d[f])[0] for f in feats])
-    Z = (Z - Z.mean(0)) / Z.std(0, ddof=1)
-    X = design(d, conds, batches, [])
-    B, _, _ = OLS(X).fit(Z)
-    nb = len(batches) - 1
-    Zc = Z - X[:, -nb:] @ B[-nb:]          # remove session effects, keep condition
-    Zc = Zc - Zc.mean(0)
-    U, s, Vt = np.linalg.svd(Zc, full_matrices=False)
-    pcs = U * s
-    ev = s ** 2 / (s ** 2).sum()
-    fig = plt.figure(figsize=(10.4, 5.0))
-    ax = fig.add_axes([0.06, 0.16, 0.48, 0.72])
-    scatter_wells(ax, pcs[:, 0], pcs[:, 1], d.cond, d.batch)
-    groups = {"Wuhan": ["Wuhan"], "Omicron BA.1": ["OmicronBA1"],
-              "NL63 (active + inactive)": ["NL63_active", "NL63_inactive"]}
-    for lab, cs in groups.items():
-        m = d.cond.isin(cs).to_numpy()
-        if m.any():
-            ax.text(pcs[m, 0].mean(), pcs[m, 1].mean() + 0.45, lab, fontsize=8, color=INK,
-                    ha="center", va="bottom", fontweight="bold",
-                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85), zorder=4)
-    ax.axhline(0, color=GRID, linewidth=0.8, zorder=0)
-    ax.axvline(0, color=GRID, linewidth=0.8, zorder=0)
-    ax.set_xlabel(f"PC1 ({ev[0]:.0%} of variance)")
-    ax.set_ylabel(f"PC2 ({ev[1]:.0%} of variance)")
-    ax.set_title("Fingerprint PCA, session effects removed")
-    ax.legend(handles=virus_legend_handles() + batch_legend_handles(), loc="upper center",
-              bbox_to_anchor=(0.5, -0.12), ncol=4, frameon=False, fontsize=7.5)
-    for k, pos in enumerate([[0.66, 0.56, 0.32, 0.32], [0.66, 0.12, 0.32, 0.32]]):
-        a2 = fig.add_axes(pos)
-        load = pd.Series(Vt[k], index=feats)
-        top = load.reindex(load.abs().sort_values(ascending=False).index[:7])[::-1]
-        a2.barh(range(len(top)), top.values, height=0.6, color=[BLUE if v > 0 else ORANGE for v in top.values])
-        a2.set_yticks(range(len(top)))
-        a2.set_yticklabels(top.index, fontsize=7)
-        a2.axvline(0, color=AXIS, linewidth=0.8)
-        a2.tick_params(axis="y", length=0)
-        a2.tick_params(axis="x", labelsize=7)
-        a2.set_title(f"Top PC{k + 1} loadings", fontsize=9)
-    fig.savefig(os.path.join(out, "fig4_pca.png"))
-    plt.close(fig)
-    return ev
-
-
-def fig_forest(lmm, dens, out):
-    feats = ["seg_logD_CI_mean", "seg_logD_free_med", "seg_logRg_free_mean",
-             "run_logdur_CI_med", "run_logdur_free_mean", "trk_logdur_mean"]
-    contrasts = ["Wuhan - NL63_active", "Wuhan - OmicronBA1", "NL63_active - OmicronBA1"]
-    fig, axes = plt.subplots(1, 3, figsize=(10.4, 4.6), sharey=True)
-    y = np.arange(len(feats))[::-1]
-    for ax, c in zip(axes, contrasts):
-        for yi, f in zip(y, feats):
-            u = lmm[(lmm.feature == f) & (lmm.contrast == c)].iloc[0]
-            v = dens[(dens.feature == f) & (dens.contrast == c)].iloc[0]
-            ax.plot(np.exp([u.ci_lo, u.ci_hi]), [yi + 0.14] * 2, color=BLUE, linewidth=2)
-            ax.scatter(np.exp(u.estimate), yi + 0.14, s=40, color=BLUE, edgecolor="white", linewidth=1, zorder=3)
-            ax.plot(np.exp([v.ci_lo_corrected, v.ci_hi_corrected]), [yi - 0.14] * 2, color=ORANGE, linewidth=2)
-            ax.scatter(np.exp(v.estimate_corrected), yi - 0.14, s=40, color=ORANGE, edgecolor="white",
-                       linewidth=1, zorder=3)
-        ax.axvline(1, color=AXIS, linewidth=1, zorder=0)
-        ax.set_xscale("log")
-        ax.set_xticks([0.4, 0.6, 0.8, 1, 1.25, 1.6])
-        ax.set_xticklabels(["0.4", "0.6", "0.8", "1", "1.25", "1.6"])
-        ax.minorticks_off()
-        ax.set_xlim(0.3, 1.9)
-        ax.xaxis.grid(True, color=GRID, linewidth=0.6)
-        ax.set_axisbelow(True)
-        ax.set_title(contrast_label(c), fontsize=9)
-        ax.set_xlabel("fold change (first / second)")
-        ax.tick_params(axis="y", length=0)
-    axes[0].set_yticks(y)
-    axes[0].set_yticklabels(feats, fontsize=8)
-    handles = [Line2D([], [], color=BLUE, marker="o", markeredgecolor="white", label="movie LMM"),
-               Line2D([], [], color=ORANGE, marker="o", markeredgecolor="white",
-                      label="movie LMM, density-corrected")]
-    fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False, fontsize=8)
-    fig.suptitle("Key effects before and after the within-well density correction (95% CI)",
-                 x=0.01, ha="left", fontsize=11, fontweight="bold")
-    fig.tight_layout(rect=(0, 0.06, 1, 0.95))
-    fig.savefig(os.path.join(out, "fig5_forest_density.png"))
-    plt.close(fig)
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--features", required=True)
@@ -316,10 +227,6 @@ def main(argv=None):
     key = ["seg_logD_CI_mean", "run_logdur_CI_med", "trk_logdur_mean",
            "seg_logD_free_med", "seg_alpha_free_mean", "trk_straight_mean"]
     fig_wells(d, [k for k in key if k in feats], an, a.out)
-    ev = fig_pca(d, feats, a.out)
-    print(f"PCA variance explained: PC1 {ev[0]:.2f}, PC2 {ev[1]:.2f}")
-    if a.lmm_contrasts and a.density_contrasts:
-        fig_forest(pd.read_csv(a.lmm_contrasts), pd.read_csv(a.density_contrasts), a.out)
     print(f"figures written to {os.path.abspath(a.out)}")
 
 
