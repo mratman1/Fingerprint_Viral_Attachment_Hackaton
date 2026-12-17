@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from Fingerprint_Viral_Attachment_Hackaton.statistical_analysis.t0_condition_tests import load_tables, transform, order, design, OLS, REF_COND, REF_BATCH  # noqa: E402
+from t0_condition_tests import load_tables, transform, order, design, OLS, REF_COND, REF_BATCH  # noqa: E402
 
 # ---- style (reference palette: categorical slots 1-3, blue<->red diverging) ----
 INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
