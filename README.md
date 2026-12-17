@@ -21,28 +21,36 @@ virus-cell combinations and to generate hypotheses about the cell-surface factor
 
 ## Folder structure
 
+The dataset as we received it stays in `SARS2_surface_dynamics_hackathon/`; everything we wrote sits
+beside it, one folder per step of the summary below.
+
 ```
-├── SARS2_surface_dynamics_hackathon/   dataset folder + exploratory analyses
-│   ├── OG_README.md, DATA_DICTIONARY.md  original task description and column reference
-│   ├── code/                         organisers' starter notebook and helpers
-│   ├── analysis_diffusion_MR/        MSD from raw localisations: curves, fixed-lag bars,
-│   │                                 paired Wuhan vs Omicron comparison on Calu-3
-│   ├── classes_fraction_dwelltime/   motion-state occupancy over time and per-well fingerprints
-│   │                                 (notebook + utils/, figures in results/t0 and results/30min)
-│   └── statistical_analysis/         well-level tests (ANOVA, contrasts, PERMANOVA) and
-│                                     movie-level mixed models, with their output tables
-├── well-features/                    main pipeline: one feature vector per well (t0 window),
-│                                     feature selection, constants check, feature_reference.pdf
-├── well-features-t30/                same pipeline for the 30 min window (separate outputs)
-└── distinguishability/               PCA, LDA and best feature-pair search on the per-well tables
+├── SARS2_surface_dynamics_hackathon/   the dataset, as provided
+│   ├── OG_README.md                  task description from the organisers
+│   ├── DATA_DICTIONARY.md            every column of every table
+│   └── code/                         organisers' starter notebook and helpers
+│
+├── well-features/                    STEP 1 — feature construction and selection:
+│                                     87 candidates → 21 or 8 per well (t0 window).
+│                                     make_features / select_features / check_constants,
+│                                     tables in results/, feature_reference.pdf
+├── well-features-t30/                the same pipeline on the 30 min window
+│
+├── distinguishability/               STEP 2a — does the fingerprint separate the conditions?
+│                                     pca.py, lda.py, separation.py, and RESULTS_t0.md
+└── statistical_analysis/             STEP 2b — significance: t0_condition_tests.py fits a
+                                      linear model per feature AND the whole-fingerprint
+                                      PERMANOVA (tables in t0_stats_out/);
+                                      plot_t0_results.py draws the figures
 ```
 
-**Flow:** dataset → `well-features/` (or `well-features-t30/`) → per-well feature tables in
-`results/` → `distinguishability/` and `statistical_analysis/`.
+**Flow:** dataset → `well-features/` → per-well feature tables in `results/` →
+`distinguishability/` and `statistical_analysis/`, which read those tables and nothing else.
 
-The raw data (`wells/`, `tables/`, `metadata/`) is not committed: place it in
-`SARS2_surface_dynamics_hackathon/` locally. Each pipeline folder has its own README with run
-instructions.
+Two things are deliberately absent. The **raw data** (`wells/`, `tables/`, `metadata/`) is not
+committed — place it inside `SARS2_surface_dynamics_hackathon/` locally. **Generated figures and
+tables** (`*.png`, `*.csv`) are also git-ignored; rerun the scripts to produce them. Each pipeline
+folder has its own README with the exact commands.
 
 ## Summary of the solution
 
