@@ -159,12 +159,13 @@ funnel. Regenerate the figure with
 
 ![The t0 selection funnel](selection_funnel.svg)
 
-The figure shows t0 only (`--windows=t0,30min` adds the second panel) and draws only
-the gates that reject something, so checks 2 and 3 are absent from it; the table below
-keeps every step, because a gate that rejects nothing is a result worth stating. Blue
-is *is this a measurement?* and orange *does it duplicate one already kept?*, solid is
-what survives and pale what that step removed — the row labels carry the thresholds, so
-nothing rests on colour.
+The stream is the 87 candidates. It thins at each gate and whatever is rejected runs on
+as its own band, so the width is conserved and the figure stays exactly as tall as the
+87 it began with. Blue asks *is this a measurement?*, orange *does it duplicate one
+already kept?* — two questions, not six, and every band is labelled, so nothing rests on
+colour. Gates that reject nothing are not drawn (at t0, the frame-interval check and the
+support floor); the table below keeps every step, because a gate rejecting nothing is a
+result worth stating. `--window=30min` draws the other window.
 
 | # | step | what it asks | gate | flag | t0: dropped → left | 30 min: dropped → left |
 |---|---|---|---|---|---|---|
