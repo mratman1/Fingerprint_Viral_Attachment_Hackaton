@@ -1,72 +1,130 @@
-# Fingerprint_Viral_Attachment_Hackaton
-Microscopy Hackaton Submission 1.26 EPFL 
+# Trajectory fingerprinting of viral surface dynamics
 
+Machine Learning for Microscopy Hackathon, task 1.26 — EPFL.
+Team: [Elisa Messori](https://github.com/e-messori), [Mateusz Ratman](https://github.com/mratman1),
+[Alessandro Rizzi](https://github.com/alessandro697), Frederic Leis,
+[Parya Mortazavi](https://github.com/parya-mortazavi).
 
-# SARS-CoV-2 surface dynamics: trajectory fingerprinting hackathon
-Machine Learning for Microscopy Hackathon, task 1.26
-Team: [Elisa Messori](https://github.com/e-messori), [Mateusz Ratman](https://github.com/mratman1), [Alessandro Rizzi](https://github.com/alessandro697), Frederic Leis, [Parya Mortazavi](https://github.com/parya-mortazavi).
+Before a virus binds its entry receptor it can first engage attachment factors on the
+cell surface, so two viruses sharing a receptor may still explore the surface
+differently. **The task:** turn single-particle trajectories and their DC-MSS
+segmentation into physical descriptors, and use them to compare SARS-CoV-2 (Wuhan,
+Omicron BA.1) and HCoV-NL63 (active, heat-inactivated) on Calu-3 and LLC cells.
 
-## Background
+**The approach in one line:** one feature vector per well, selected without ever
+looking at the virus labels, then condition-aware analysis on top of it.
 
-Before a virus binds its entry receptor and starts entry, it can first engage attachment factors on the
-cell surface. Two viruses that share an entry receptor can therefore still attach to and explore the cell
-surface differently, and differences in attachment factors between cell types can contribute to tropism.
-
-## The task
-
-Build a **trajectory fingerprinting module**: code that turns the trajectories and their segmentation into
-physical descriptors and use them to find and compare characteristic patterns of surface interaction across
-**virus variants** and **cell lines**. The aim is to see how early attachment dynamics differ between
-virus-cell combinations and to generate hypotheses about the cell-surface factors behind the differences.
-
-## Folder structure
-
-The dataset as we received it stays in `SARS2_surface_dynamics_hackathon/`; everything we wrote sits
-beside it, one folder per step of the summary below.
-
-```
-├── SARS2_surface_dynamics_hackathon/   the dataset, as provided
-│   ├── OG_README.md                  task description from the organisers
-│   ├── DATA_DICTIONARY.md            every column of every table
-│   └── code/                         organisers' starter notebook and helpers
-│
-├── well-features/                    STEP 1 — feature construction and selection:
-│                                     87 candidates → 21 or 8 per well (t0 window).
-│                                     make_features / select_features / check_constants,
-│                                     tables in results/, feature_reference.pdf
-├── well-features-t30/                the same pipeline on the 30 min window
-│
-├── distinguishability/               STEP 2a — does the fingerprint separate the conditions?
-│                                     pca.py, lda.py, separation.py, and RESULTS_t0.md
-└── statistical_analysis/             STEP 2b — significance: t0_condition_tests.py fits a
-                                      linear model per feature AND the whole-fingerprint
-                                      PERMANOVA (tables in t0_stats_out/);
-                                      plot_t0_results.py draws the figures
-```
-
-**Flow:** dataset → `well-features/` → per-well feature tables in `results/` →
-`distinguishability/` and `statistical_analysis/`, which read those tables and nothing else.
-
-Two things are deliberately absent. The **raw data** (`wells/`, `tables/`, `metadata/`) is not
-committed — place it inside `SARS2_surface_dynamics_hackathon/` locally. **Generated figures and
-tables** (`*.png`, `*.csv`) are also git-ignored; rerun the scripts to produce them. Each pipeline
-folder has its own README with the exact commands.
-
-## Summary of the solution
-
-The unit of analysis is the **well in one acquisition window** (23 wells; t0, +30 min, +60 min).
+The unit of analysis is the **well in one acquisition window**: 23 wells at t0, 12 of them
+imaged again at +30 min (one of those a third time at +60 min, too few to analyse).
 Movies and tracks within a well are not independent, so they are never counted as replicates.
-Methods are documented in each folder's own README.
+Methods are documented in [`docs/`](docs/).
 
-### 1. Feature selection — 87 candidates → 21, or 8 (`well-features/`)
+## Where the data goes
 
-From the trajectories and their DC-MSS segmentation, 87 candidate descriptors are extracted per
-well (diffusivity, confinement scale, dwell times, duration, straightness, state fractions).
-A descriptor is kept only if it is a **reproducible
-measurement**, i.e. stable across split halves of a well's movies, insensitive to weighting and frame
-interval, defined everywhere, non-redundant. Based on thresholding, 21 or 8 features are retained.
+The raw dataset is the organisers'; it is **not** redistributed here. Put their three
+folders — `wells/`, `tables/`, `metadata/` — inside `SARS2_surface_dynamics_hackathon/`,
+which already holds their `OG_README.md` (task description), `DATA_DICTIONARY.md`
+(column reference) and `code/` (starter notebook). That folder is treated as read-only
+and is passed to every script as an argument; `.gitignore` keeps the data out of git.
 
-### 2. Separation and significance (`distinguishability/`, `statistical_analysis/`)
+```
+SARS2_surface_dynamics_hackathon/   organisers' material + the raw data you drop in
+code/features/                      per-well feature vectors: build, select, sweep
+code/distinguishability/            PCA, LDA, best feature-pair search
+code/statistics/                    per-feature tests and the whole-fingerprint test
+results/t0/  results/30min/         the per-well tables these produce (committed)
+docs/                               how each method works, and why
+```
+
+Python ≥ 3.10. `numpy` and `pandas` throughout, `pyarrow` for the feature cache,
+`matplotlib` for anything that draws, `scikit-learn` for `lda.py`, and `scipy` +
+`statsmodels` for `code/statistics/`. Figures and caches are git-ignored — rerun to
+regenerate them.
+
+## Run it
+
+`DS` is the dataset folder; `--window` is `t0` (default) or `30min`. Run the scripts
+with `python3 -I`, which keeps the untrusted dataset folder off the import path.
+
+### 1 · Features — `code/features/`
+
+```bash
+cd code/features
+python3 -I make_features.py    $DS --window=t0                #  ~40 s
+python3 -I select_features.py  $DS --window=t0 --splits 20    #  ~45 s
+python3 -I check_constants.py  $DS --window=t0                #  ~3 min
+python3 -I plot_selection_funnel.py --svg                     #  the funnel figure
+./build_doc.sh                                                #  the feature PDF
+```
+
+- **`make_features.py`** reads nothing but the dataset and writes the per-well tables
+  into `results/<window>/`: 87 candidate descriptors per well — diffusion coefficients
+  and moment-scaling slopes per motion state, radius of gyration at fixed observation
+  times, anisotropy, track duration and straightness, state fractions, and Kaplan–Meier
+  dwell times — of which it ships the selected 21 (and a compact 8). Add `--all` for
+  every candidate, `--outdir=PATH` to write elsewhere.
+- **`select_features.py`** decides *which* candidates are measurable at all, using five
+  condition-blind checks (split-half by movie, movie-resampling reliability, weighting
+  consistency, a frame-interval test, redundancy). It never sees the virus labels. It
+  writes `feature_manifest_<window>.csv` — every diagnostic behind every verdict — and
+  prints a ready-to-paste `KEEP` tuple.
+- **`check_constants.py`** re-runs the pipeline with each hand-chosen constant perturbed
+  and reports whether the wells keep their order, into
+  `constant_sensitivity_<window>.csv`.
+- **`plot_selection_funnel.py`** draws the funnel — 87 candidates to 21 or 8, step by
+  step — from the manifests alone; it reads no dataset. One window per run
+  (`--window=30min` for the other), `--svg` also writes the copy `docs/` embeds:
+  [`docs/selection_funnel.svg`](docs/selection_funnel.svg)
+
+### 2 · Do the conditions separate? — `code/distinguishability/`
+
+```bash
+cd code/distinguishability
+R=../../results
+python3 -I pca.py        $R/t0/features_t0_per_well.csv         --out $R/distinguishability/pca_t0_21
+python3 -I lda.py        $R/t0/features_t0_compact_per_well.csv --classes 5 --out $R/distinguishability/lda_t0_8_c5
+python3 -I separation.py $R/t0/features_t0_compact_per_well.csv --classes 5 --out $R/distinguishability/sep_t0_8_c5
+```
+
+- **`pca.py`** — unsupervised check: labels never used, and each axis is reported with
+  the share of its variance that sits between conditions, between cell lines and
+  between plates. Writes an interactive `pca_3d.html` too.
+- **`lda.py`** — supervised, scored by **leave-one-well-out** accuracy against a
+  label-shuffled null, with the confusion matrix. `--classes 7` keeps NL63 active and
+  inactive apart, `--classes 5` merges them.
+- **`separation.py`** — searches every feature pair for the one that separates the
+  conditions best, ranked by leave-one-well-out accuracy, against a null that repeats
+  the whole search on shuffled labels.
+
+The metadata table is found automatically beside the feature table. Pass the 21-feature
+set for description and the compact 8 for anything fitted.
+
+### 3 · Per-feature tests — `code/statistics/`
+
+```bash
+cd code/statistics
+R=../../results
+python3 -I t0_condition_tests.py --features $R/t0/features_t0_per_well.csv \
+    --meta $R/t0/metadata_t0_per_well.csv --covs $R/t0/covariates_t0_per_well.csv \
+    --manifest $R/t0/feature_manifest_t0.csv --out $R/statistics/unadjusted
+python3 -I plot_t0_results.py --features $R/t0/features_t0_per_well.csv \
+    --meta $R/t0/metadata_t0_per_well.csv --results $R/statistics/unadjusted \
+    --out $R/statistics/figures
+```
+
+- **`t0_condition_tests.py`** — per feature, `y ~ condition + batch`, with Freedman–Lane
+  permutation p-values, Holm and FDR correction, all pairwise contrasts, and a PERMANOVA
+  on the whole fingerprint. `--adjust cov_logdens` repeats it density-adjusted.
+- **`plot_t0_results.py`** — effect heatmap, condition-vs-session η², per-well values of
+  six key features.
+
+## Results
+
+Committed tables, one row per well, all keyed on `well_id`:
+`features_<window>_per_well.csv` (21 selected features at t0, 20 at 30 min),
+`features_<window>_compact_per_well.csv` (8, pruned harder, for fitting),
+`metadata_` and `covariates_`, plus `feature_manifest_`, `constant_sensitivity_` and
+`provenance_` (quote its `pipeline_id` when you circulate numbers).
 
 | test | result |
 |---|---|
@@ -76,7 +134,9 @@ interval, defined everywhere, non-redundant. Based on thresholding, 21 or 8 feat
 | **Linear model per feature** | 11 of 21 differ by condition (FDR), partial η² up to 0.84 |
 | **PERMANOVA**, whole fingerprint | condition given batch: R² = 0.31, p < 0.001 |
 
-### 3. Biological interpretation
+Caveats and the full tables: [`results/distinguishability_t0.md`](results/distinguishability_t0.md).
+
+**Biological interpretation**
 
 - **Wuhan engages the surface most tightly** — lowest bound-state diffusivity, longest tracks, and
   the highest particle density from a tenth of the inoculum: avid, multivalent attachment.
@@ -88,3 +148,12 @@ interval, defined everywhere, non-redundant. Based on thresholding, 21 or 8 feat
   so cell-line differences are confounded with batch.
 - **Density is a mediator, not a nuisance**: more virions bound is part of what differs, so it is
   reported rather than residualised away.
+
+## Documentation
+
+| file | what it covers |
+|---|---|
+| [`docs/features.md`](docs/features.md) | what a feature is, the five selection checks and their thresholds, the Kaplan–Meier dwell estimator, the constants sweep, how to use the two feature sets, and the 30 min window |
+| [`docs/distinguishability.md`](docs/distinguishability.md) | PCA, shrinkage LDA, the pair search, the three rankings and why F alone misleads |
+| [`docs/statistics.md`](docs/statistics.md) | the OLS model, Freedman–Lane permutations, every output table, and what the p-values are worth |
+| [`docs/feature_reference.pdf`](docs/feature_reference.pdf) | every selected feature: definition, units, class, caveats |

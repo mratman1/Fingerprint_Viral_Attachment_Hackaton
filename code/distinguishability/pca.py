@@ -173,21 +173,40 @@ resize();
 """
 
 
+# <repo>/results/distinguishability/; pass --out to keep runs apart, e.g.
+# --out ../../results/distinguishability/lda_t0_21
+OUT_DEFAULT = Path(__file__).resolve().parents[2] / "results" / "distinguishability"
+
+
+def default_meta(features: Path) -> Path:
+    """The metadata table that belongs to a feature table, beside it.
+
+    features_t0_per_well.csv         -> metadata_t0_per_well.csv
+    features_30min_compact_per_well.csv -> metadata_30min_per_well.csv
+
+    so the same default works for either window and for either feature set,
+    instead of naming the t0 file and silently mismatching at 30min.
+    """
+    return features.parent / (features.name
+                              .replace("features_", "metadata_")
+                              .replace("compact_", ""))
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("features", type=Path,
                    help="per-well feature table (well_id + one column per feature)")
     p.add_argument("--meta", type=Path, default=None,
-                   help="per-well metadata; default: metadata_t0_per_well.csv "
+                   help="per-well metadata; default: the metadata table beside the "
                         "beside the feature table")
-    p.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "out")
+    p.add_argument("--out", type=Path, default=OUT_DEFAULT)
     return p.parse_args()
 
 
 def load(features, meta):
     f = pd.read_csv(features).set_index("well_id").sort_index()
-    meta = meta or features.parent / "metadata_t0_per_well.csv"
+    meta = meta or default_meta(features)
     m = pd.read_csv(meta).set_index("well_id").sort_index()
     if not f.index.equals(m.index):
         raise SystemExit("feature and metadata wells do not match")

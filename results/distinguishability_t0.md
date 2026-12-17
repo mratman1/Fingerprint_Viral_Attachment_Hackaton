@@ -1,19 +1,22 @@
 # Distinguishability of the t0 fingerprint — results
 
-All three scripts in this folder were run on the two t0 per-well feature tables produced by
-`well-features/`: the **21-feature** main set (`features_t0_per_well.csv`, redundancy pruned at
+The three scripts in `code/distinguishability/` were run on the two t0 per-well feature
+tables produced by `code/features/`: the **21-feature** main set (`features_t0_per_well.csv`, redundancy pruned at
 ρ ≤ 0.90) and the **8-feature compact** set (`features_t0_compact_per_well.csv`, pruned at ρ ≤ 0.75).
 Unit of analysis: the well. 23 wells, 7 condition arms (cell line × virus × NL63 activity), or 5 arms
 when NL63 active and inactive are merged (`--classes 5`).
 
-Commands (figures land in `out/<tag>/` and are not committed — `.gitignore` excludes `*.png`):
+Commands (figures land in `results/distinguishability/<tag>/` and are not committed —
+`.gitignore` excludes `*.png`; the methods are in [`docs/distinguishability.md`](../docs/distinguishability.md)):
 
 ```bash
-python pca.py        ../well-features/results/features_t0_per_well.csv         --out out/pca_21
-python lda.py        ../well-features/results/features_t0_per_well.csv         --classes 7 --out out/lda_21
-python separation.py ../well-features/results/features_t0_per_well.csv         --classes 7 --out out/sep_21
-# and the same three with features_t0_compact_per_well.csv (--out out/{pca,lda,sep}_8)
-# and with --classes 5 (tags out/{lda,sep}_{21,8}_c5)
+cd code/distinguishability
+R=../../results
+python3 -I pca.py        $R/t0/features_t0_per_well.csv --out $R/distinguishability/pca_21
+python3 -I lda.py        $R/t0/features_t0_per_well.csv --classes 7 --out $R/distinguishability/lda_21
+python3 -I separation.py $R/t0/features_t0_per_well.csv --classes 7 --out $R/distinguishability/sep_21
+# and the same three with features_t0_compact_per_well.csv (tags *_8)
+# and with --classes 5 (tags *_c5)
 ```
 
 ## 1. PCA — unsupervised, labels never used
@@ -104,4 +107,5 @@ is `seg_logD_CI_mean` (16.5), `trk_straight_mean` (15.7), `trk_logdur_med` (12.1
   session's batch effect. Everything above that loads on cell line inherits this confound.
 - Imaging plate is near zero on the leading PCs, so plate is not driving the condition structure
   within Calu-3.
-- t0 only. The 30 min window has its own tables in `well-features-t30/results/`.
+- t0 only. The 30 min window has its own tables in `results/30min/`, and its own
+  selected features: only 6 of the 20 names are shared with t0.
