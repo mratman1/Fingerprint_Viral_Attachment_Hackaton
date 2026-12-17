@@ -159,13 +159,18 @@ funnel. Regenerate the figure with
 
 ![The t0 selection funnel](selection_funnel.svg)
 
-The stream is the 87 candidates. It thins at each gate and whatever is rejected runs on
-as its own band, so the width is conserved and the figure stays exactly as tall as the
-87 it began with. Blue asks *is this a measurement?*, orange *does it duplicate one
-already kept?* — two questions, not six, and every band is labelled, so nothing rests on
-colour. Gates that reject nothing are not drawn (at t0, the frame-interval check and the
-support floor); the table below keeps every step, because a gate rejecting nothing is a
-result worth stating. `--window=30min` draws the other window.
+The stream is the 87 candidates, and each bar is what is left of it. Every rejected
+flow runs on to its own node in the right-hand column, so the width is conserved at each
+split and the arithmetic is visible rather than asserted. Blue asks *is this a
+measurement?*, orange *does it duplicate one already kept?*
+
+The last column carries **both** survivor sets. The 21 and the 8 are not successive: they
+are the same 59 measurable features pruned at |ρ| ≤ 0.90 and at |ρ| ≤ 0.75, so the green
+flow is drawn faintly to mark it as an alternative reading rather than a share of the
+stream, and 7 of its 8 are among the 21. Gates that reject nothing are not drawn (at t0,
+the frame-interval check and the support floor); the table below keeps every step,
+because a gate rejecting nothing is a result worth stating. `--window=30min` draws the
+other window, where the support gate does appear.
 
 | # | step | what it asks | gate | flag | t0: dropped → left | 30 min: dropped → left |
 |---|---|---|---|---|---|---|

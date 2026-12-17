@@ -35,13 +35,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.patches import Rectangle
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"
 DOCS = HERE.parents[1] / "docs"
 
 INK, MUTED = "#1a1a1a", "#8a8a8a"
-QUALITY, REDUNDANCY = "#0072B2", "#D55E00"
+QUALITY, REDUNDANCY, COMPACT, START = "#0072B2", "#D55E00", "#009E73", "#4a4a4a"
 
 # verdict in the manifest -> (short name, the gate, which question it asks)
 STEPS = [
@@ -53,10 +54,10 @@ STEPS = [
     ("redundant",                     "redundancy",            "|ρ| ≤ 0.90", REDUNDANCY),
 ]
 
-RUN = 1.00        # x spent on one step
-NARROW = 0.42     # x over which the stream thins at a split
-PEEL = 0.95       # x at which a peeled branch has settled into its stub
-GAP = 1.2         # feature-units of offset between neighbouring bands
+DX = 1.35         # x between node columns
+NW = 0.13         # width of a node bar
+GAP = 3.0         # feature-units between the stream and a reject stub
+GAP2 = 7.5        # feature-units between the nodes of the last column
 
 plt.rcParams.update({"font.size": 10, "text.color": INK})
 
@@ -107,74 +108,94 @@ def funnel(window: str):
     kept = int(counts.get("KEEP", 0))
     if left != kept:                     # the verdicts must partition the candidates
         sys.exit(f"{window}: funnel ends at {left} but {kept} are marked KEEP")
-    return rows, len(m), kept, int(m.compact.sum()), skipped
+    main = set(m.loc[m.verdict == "KEEP", "feature"])
+    comp = set(m.loc[m.compact, "feature"])
+    return rows, len(m), kept, len(comp), len(comp & main), skipped
+
+
+def node(ax, x, y, h, colour, z=5):
+    ax.add_patch(Rectangle((x, y), NW, h, facecolor=colour, edgecolor="none",
+                           zorder=z))
 
 
 def draw(ax, window: str):
-    rows, n0, kept, n_compact, skipped = funnel(window)
-    x_end = (len(rows) + 1) * RUN
+    rows, n0, kept, n_compact, both, skipped = funnel(window)
+    *quality, red = rows                      # the last split is redundancy
+    X = [i * DX for i in range(len(quality) + 2)]
+    x_out = X[-1]
 
-    # the stream: top edge flat, bottom edge rising at each split
-    bottom = [(0.0, -float(n0))]
-    for i, (_, _, _, v_in, v_out, _) in enumerate(rows):
-        x = (i + 1) * RUN
-        bottom += [(x, -float(v_in)), (x + NARROW, -float(v_out))]
-    ribbon(ax, 0, x_end, [(0.0, 0.0)], bottom, QUALITY, z=4)
+    # Everything lands in one right-hand column, stacked in the order the
+    # flows already have inside the stream, so no ribbon crosses another and
+    # every label sits clear of the diagram.
+    slot, order = {}, [("kept", kept), ("compact", n_compact)]
+    order += [(r[0], r[2]) for r in [red] + quality[::-1]]
+    y = 0.0
+    for name, h in order:
+        slot[name] = y
+        y += h + GAP2
+    depth = y
 
-    # Each rejected flow keeps the depth it already had inside the stream and
-    # runs on as its own band: width is conserved, nothing crosses anything,
-    # and the figure is exactly as tall as the 87 it started with.  A small
-    # cumulative offset opens a white line between neighbours.
-    labels = []
-    shades = {}
-    for i, (name, gate, drop, v_in, v_out, colour) in enumerate(rows):
-        x = (i + 1) * RUN
-        off = i * GAP
-        k = shades[colour] = shades.get(colour, -1) + 1   # own ramp per family
-        ribbon(ax, x, x_end,
-               [(x, -float(v_in)), (x + NARROW, -float(v_out) - off)],
-               [(x, -float(v_in)), (x + NARROW, -float(v_in) - off)],
-               tint(colour, 0.34 + 0.14 * k), z=3, edge=True)
-        labels.append((-(v_in + v_out) / 2 - off, f"−{drop}   {name}", gate, colour))
+    # ---- the surviving stream: node bar per column, ribbon between ----
+    value = [float(n0)] + [float(r[4]) for r in quality]
+    for i, (name, gate, drop, v_in, v_out, colour) in enumerate(quality):
+        xa, xb = X[i] + NW, X[i + 1]
+        ribbon(ax, xa, xb, [(xa, 0.0), (xb, 0.0)],
+               [(xa, float(v_out)), (xb, float(v_out))], tint(QUALITY, 0.45))
+        # what this gate rejects, running on to its own node at the right
+        ribbon(ax, xa, x_out, [(xa, float(v_out)), (x_out, slot[name])],
+               [(xa, float(v_in)), (x_out, slot[name] + drop)],
+               tint(colour, 0.62), z=2)
+    for i, v in enumerate(value):
+        node(ax, X[i], 0.0, v, QUALITY if i else START)
+        ax.annotate(f"{int(v)}", (X[i] + NW / 2, -8.5), ha="center", va="bottom",
+                    fontsize=12 if i else 15.5, color=INK, fontweight="bold",
+                    zorder=6)
+    for x, text in ((X[0], "candidates"), (X[-2], "measurable")):
+        ax.annotate(text, (x + NW / 2, -1.5), ha="center", va="bottom",
+                    fontsize=9.5, color=MUTED, zorder=6)
 
-    # de-clutter: a 2-feature band is thinner than its own label, so push
-    # overlapping labels apart and run a leader line back to the band
-    labels.sort(reverse=True)
-    MIN_SEP = n0 * 0.145
-    placed = []
-    for y, text, gate, colour in labels:
-        y_lab = y if not placed else min(y, placed[-1][0] - MIN_SEP)
-        placed.append((y_lab, y, text, gate, colour))
-    for y_lab, y, text, gate, colour in placed:
-        if abs(y_lab - y) > 0.4:
-            ax.plot([x_end + 0.02, x_end + 0.13], [y, y_lab], lw=0.7,
-                    color=MUTED, zorder=5, solid_capstyle="round")
-        ax.annotate(text, (x_end + 0.17, y_lab), va="center",
-                    fontsize=10.5, color=INK, zorder=6)
-        ax.annotate(gate, (x_end + 0.17, y_lab), xytext=(0, -12),
-                    textcoords="offset points", va="center", fontsize=8.5,
-                    color=MUTED, zorder=6)
+    # ---- the last split: one surviving set per redundancy threshold ----
+    _, gate_red, drop_red, v_in, _, _ = red
+    xa = X[-2] + NW
+    ribbon(ax, xa, x_out, [(xa, 0.0), (x_out, slot["kept"])],
+           [(xa, float(kept)), (x_out, slot["kept"] + kept)], tint(QUALITY, 0.45))
+    ribbon(ax, xa, x_out, [(xa, float(kept)), (x_out, slot[red[0]])],
+           [(xa, float(v_in)), (x_out, slot[red[0]] + drop_red)],
+           tint(REDUNDANCY, 0.55), z=2)
+    # the compact set is an ALTERNATIVE pruning of the same survivors, not a
+    # further step: the same 59 read at a tighter threshold, so it is drawn
+    # faintly and labelled as an alternative rather than as a share
+    ribbon(ax, xa, x_out, [(xa, 0.0), (x_out, slot["compact"])],
+           [(xa, float(n_compact)), (x_out, slot["compact"] + n_compact)],
+           tint(COMPACT, 0.62), z=1)
 
-    # counts, written in the stream itself
-    ax.annotate(str(n0), (0.12, -n0 / 2), va="center", fontsize=16,
-                color="white", fontweight="bold", zorder=7)
-    ax.annotate("candidates", (0.12, -n0 / 2), xytext=(0, -18),
-                textcoords="offset points", va="center", fontsize=10,
-                color="white", zorder=7)
-    for i, (_, _, _, _, v_out, _) in enumerate(rows[:-1]):
-        ax.annotate(str(v_out), ((i + 1) * RUN + NARROW + 0.07, -v_out / 2),
-                    va="center", fontsize=12, color="white",
-                    fontweight="bold", zorder=7)
+    # ---- the outcome and reject nodes, and their labels ----
+    lab = x_out + NW + 0.08
+    blocks = [("kept", kept, QUALITY, f"{kept}  features", "main set,  |ρ| ≤ 0.90"),
+              ("compact", n_compact, COMPACT, f"{n_compact}  compact",
+               f"|ρ| ≤ 0.75 instead — {both} of the {n_compact} are among the {kept}"),
+              (red[0], drop_red, tint(REDUNDANCY, 0.3),
+               f"−{drop_red}  {red[0]}  ({red[1]})", "")]
+    # a rejected flow gets ONE line -- a 2-feature node is thinner than a
+    # two-line label, and the threshold fits in a parenthesis
+    blocks += [(r[0], r[2], tint(r[5], 0.42), f"−{r[2]}  {r[0]}  ({r[1]})", "")
+               for r in quality[::-1]]
+    for name, h, colour, title, sub in blocks:
+        y0 = slot[name]
+        node(ax, x_out, y0, float(h), colour)
+        big = name in ("kept", "compact")
+        ax.annotate(title, (lab, y0 + h / 2), va="center",
+                    fontsize=12.5 if name == "kept" else (11 if big else 9.8),
+                    color=colour if big else INK,
+                    fontweight="bold" if big else "normal", zorder=6)
+        if sub:
+            ax.annotate(sub, (lab, y0 + h / 2), xytext=(0, -13),
+                        textcoords="offset points", va="center", fontsize=8.3,
+                        color=MUTED, zorder=6)
 
-    # the mouth of the funnel
-    ax.annotate(str(kept), (x_end + 0.17, -kept / 2), va="center", fontsize=18,
-                color=QUALITY, fontweight="bold", zorder=7)
-    ax.annotate("features", (x_end + 0.17, -kept / 2), xytext=(0, -18),
-                textcoords="offset points", va="center", fontsize=10.5,
-                color=INK, zorder=7)
-
-    ax.set_xlim(-0.05, x_end + 2.9)
-    ax.set_ylim(-n0 - GAP * len(rows) - 6, 9)
+    ax.set_xlim(-0.12, x_out + 3.4)
+    ax.set_ylim(-20, depth)
+    ax.invert_yaxis()
     ax.axis("off")
     return skipped, n0, kept, n_compact
 
@@ -182,7 +203,7 @@ def draw(ax, window: str):
 def main() -> None:
     window = next((a.split("=", 1)[1] for a in sys.argv[1:]
                    if a.startswith("--window=")), "t0")
-    fig, ax = plt.subplots(figsize=(8.6, 4.3))
+    fig, ax = plt.subplots(figsize=(8.8, 5.0))
     skipped, n0, kept, n_compact = draw(ax, window)
 
     wells = {"t0": "23 wells, 223 movies", "30min": "12 wells, 48 movies"}
@@ -192,11 +213,9 @@ def main() -> None:
                  f"every test asks whether a number is a measurement",
                  loc="left", fontsize=9.5, color=MUTED, pad=4)
 
-    foot = (f"pruned harder (|ρ| ≤ 0.75), the same survivors give {n_compact} "
-            f"features — the set used for anything fitted")
     if skipped:
-        foot += ".   Rejected nothing here, so not drawn: " + ", ".join(skipped)
-    fig.text(0.02, 0.01, foot, fontsize=8.5, color=MUTED)
+        fig.text(0.02, 0.01, "rejected nothing here, so not drawn: "
+                 + ", ".join(skipped), fontsize=8.5, color=MUTED)
 
     fig.tight_layout(rect=(0, 0.04, 1, 0.965))
     DOCS.mkdir(exist_ok=True)
