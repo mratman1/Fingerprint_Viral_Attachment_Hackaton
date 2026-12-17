@@ -4,7 +4,7 @@ Microscopy Hackaton Submission 1.26 EPFL
 
 # SARS-CoV-2 surface dynamics: trajectory fingerprinting hackathon
 Machine Learning for Microscopy Hackathon, task 1.26
-Team: [Elisa Messori](https://github.com/e-messori), [Mateusz Ratman](https://github.com/mratman1), [Alessandro Rizzi](https://github.com/alessandro697), Frederic Leis, Parya Mortazavi.
+Team: [Elisa Messori](https://github.com/e-messori), [Mateusz Ratman](https://github.com/mratman1), [Alessandro Rizzi](https://github.com/alessandro697), Frederic Leis, [Parya Mortazavi](https://github.com/parya-mortazavi).
 
 ## Background
 
