@@ -234,3 +234,6 @@ __marimo__/
 # Generated analysis outputs (figures and tables; regenerate with analysis/*.py)
 *.png
 *.csv
+
+# Not published
+/SARS2_surface_dynamics_hackathon/classes_fraction_dwelltime/
