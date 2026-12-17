@@ -238,3 +238,4 @@ __marimo__/
 # Not published
 /SARS2_surface_dynamics_hackathon/classes_fraction_dwelltime/
 /SARS2_surface_dynamics_hackathon/analysis_diffusion_MR/
+!/statistical_analysis/t0_stats_out/fig1_effect_heatmap.png
