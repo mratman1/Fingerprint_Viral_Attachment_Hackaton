@@ -177,4 +177,4 @@ reflect distinct entry processes.
 | [`docs/statistics.md`](docs/statistics.md) | the OLS model, Freedman–Lane permutations, every output table, and what the p-values are worth |
 | [`docs/feature_reference.pdf`](docs/feature_reference.pdf) | every selected feature: definition, units, class, caveats |
 | [`docs/biological_interpretation.pdf`](docs/biological_interpretation.pdf) | the mechanistic reading of the results: attachment factors, and what would test it |
-| [`docs/report.pdf`](docs/report.pdf) | the submission write-up: dataset, state merge, feature selection, results, interpretation (source: `docs/report.tex`) |
+| [`report.pdf`](report.pdf) | the submission write-up: dataset, state merge, feature selection, results, interpretation (source: `report.tex`) |
