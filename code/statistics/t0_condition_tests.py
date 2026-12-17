@@ -38,7 +38,7 @@ useful one level down, e.g. movie-level features with a random intercept per
 well; see the notes in the thread.)
 
 Transforms: features whose name contains "frac" or starts with "occ_" are
-logit-transformed; legacy D_eff* / *duration* columns are log-transformed;
+logit-transformed;
 features already on a log scale (name contains "log") are left as they are and
 their contrasts are reported as fold changes exp(difference), assuming natural
 log.
@@ -134,8 +134,6 @@ def transform(name, x):
     if "frac" in name or name.startswith("occ_"):
         p = np.clip(x, 1e-4, 1 - 1e-4)
         return np.log(p / (1 - p)), "logit"
-    if name.startswith("D_eff") or "duration" in name:
-        return np.log(x), "log"
     if "log" in name:
         return x, "already_log"
     return x, "none"

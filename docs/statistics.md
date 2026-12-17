@@ -27,9 +27,9 @@ Two consequences of the design, and neither can be fixed by analysis:
   how large a session effect can be here.
 
 **Transforms.** Features whose name contains `frac` or starts with `occ_` are logit
-transformed; legacy `D_eff*` / `*duration*` columns are log transformed; features
-already on a log scale (name contains `log`) are left alone, and their contrasts are
-reported as fold changes exp(difference).
+transformed; features already on a log scale (name contains `log`) are left alone, and
+their contrasts are reported as fold changes exp(difference). Everything else enters
+untransformed.
 
 **Permutations use Freedman–Lane**, not naive label shuffling: residuals of the
 *reduced* model (`y ~ batch [+ covariates]`) are shuffled within batch and added back
