@@ -40,17 +40,33 @@ RESULTS = HERE.parents[1] / "results"
 DOCS = HERE.parents[1] / "docs"
 
 INK, MUTED, GRID = "#1a1a1a", "#8a8a8a", "#d8d8d8"
-BAR, DROP = "#4a4a4a", "#cfcfcf"
+START, COMPACT_C = "#4a4a4a", "#0072B2"
 
-# verdict in the manifest -> (row label, what the gate is)
+# verdict in the manifest -> (row label, the gate, the row's colour).
+# Okabe-Ito throughout; one hue per step, the same hue in both panels.  The
+# colour is redundant -- every row is named and numbered on the axis -- so the
+# figure still reads in greyscale, which is the house rule.
 STEPS = [
-    ("unreliable (split-half)",       "1a  split-half by movie",      "rel_split ≥ 0.5"),
-    ("unreliable (movie resampling)", "1b  movie resampling",         "rel_movie ≥ 0.5"),
-    ("weighting-sensitive",           "1c  level consistency",        "level_rho ≥ 0.8"),
-    ("instrument-driven",             "2   instrument",               "|instr_rho| ≤ 0.6"),
-    ("sparse (missing wells)",        "3   support",                  "defined in every well"),
-    ("redundant",                     "4   redundancy",               "|ρ| ≤ 0.90"),
+    ("unreliable (split-half)",       "1a  split-half by movie", "rel_split ≥ 0.5",       "#0072B2"),
+    ("unreliable (movie resampling)", "1b  movie resampling",    "rel_movie ≥ 0.5",       "#56B4E9"),
+    ("weighting-sensitive",           "1c  level consistency",   "level_rho ≥ 0.8",       "#009E73"),
+    ("instrument-driven",             "2   instrument",          "|instr_rho| ≤ 0.6",     "#F0E442"),
+    ("sparse (missing wells)",        "3   support",             "defined in every well", "#E69F00"),
+    ("redundant",                     "4   redundancy",          "|ρ| ≤ 0.90",            "#D55E00"),
 ]
+
+# A gate that rejects nothing in a window is not drawn there: an empty row is
+# dead space, and at t0 checks 2 and 3 are both empty.  They are named under
+# the panel instead, because "this gate rejected nothing" is a result, not an
+# omission -- see docs/features.md.  A gate that DOES reject is always drawn,
+# which is why support survives in the 30min panel: dropping it there would
+# leave the funnel not adding up.
+
+def lighten(hex_colour: str, f: float = 0.74) -> tuple[float, float, float]:
+    """Mix a colour with white. f = 0 keeps it, f = 1 is white."""
+    r, g, b = (int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return tuple(c + (1 - c) * f for c in (r, g, b))
+
 
 plt.rcParams.update({
     "font.size": 8.5, "axes.titlesize": 9, "legend.fontsize": 7.2,
@@ -59,26 +75,32 @@ plt.rcParams.update({
 })
 
 
-def funnel(window: str) -> tuple[list[tuple[str, str, int, int, bool]], int, int]:
-    """(label, gate, dropped, remaining_after, is_compression) per step."""
+def funnel(window: str):
+    """(rows, n_candidates, n_compact, gates that rejected nothing).
+
+    A row is (label, gate, dropped, remaining_after, is_compression, colour).
+    """
     man = RESULTS / window / f"feature_manifest_{window}.csv"
     if not man.exists():
         sys.exit(f"missing {man} -- run select_features.py first")
     m = pd.read_csv(man)
     counts = m.verdict.value_counts()
-    rows, left = [], len(m)
-    for verdict, label, gate in STEPS:
+    rows, skipped, left = [], [], len(m)
+    for verdict, label, gate, colour in STEPS:
         d = int(counts.get(verdict, 0))
         left -= d
-        rows.append((label, gate, d, left, verdict == "redundant"))
+        if d == 0:                        # drew nothing, so it draws nothing
+            skipped.append(label.split("  ", 1)[-1].strip())
+            continue
+        rows.append((label, gate, d, left, verdict == "redundant", colour))
     kept = int(counts.get("KEEP", 0))
     if left != kept:                      # the verdicts must partition the candidates
         sys.exit(f"{window}: funnel ends at {left} but {kept} are marked KEEP")
-    return rows, len(m), int(m.compact.sum())
+    return rows, len(m), int(m.compact.sum()), skipped
 
 
-def panel(ax, window: str, title: str) -> None:
-    rows, n0, n_compact = funnel(window)
+def panel(ax, window: str, title: str) -> list[str]:
+    rows, n0, n_compact, skipped = funnel(window)
     # the compact set is pruned from the SAME survivors as the main set, not
     # from the main set itself: it is step 4 re-run at a tighter threshold, and
     # it is not a subset of the 21
@@ -88,19 +110,22 @@ def panel(ax, window: str, title: str) -> None:
     remain = [n0] + [r[3] for r in rows] + [n_compact]
     dropped = [0] + [r[2] for r in rows] + [pre_red - n_compact]
     comp = [False] + [r[4] for r in rows] + [True]
+    colour = [START] + [r[5] for r in rows] + [COMPACT_C]
 
     y = range(len(labels))
-    for i, (rem, drop, is_c) in enumerate(zip(remain, dropped, comp)):
-        ax.barh(i, rem, color=BAR, height=0.62, zorder=3)
+    for i, (rem, drop, is_c, c) in enumerate(zip(remain, dropped, comp, colour)):
+        ax.barh(i, rem, color=c, height=0.62, zorder=3)
         if drop:
             ax.barh(i, drop, left=rem, height=0.62, zorder=3,
-                    color=DROP, edgecolor=MUTED, lw=0.5,
-                    hatch="///" if is_c else None)
+                    color=lighten(c), edgecolor=c, lw=0.6,
+                    hatch="////" if is_c else None)
             ax.annotate(f"−{drop}", (rem + drop, i), xytext=(4, 0),
                         textcoords="offset points", va="center",
-                        fontsize=7.2, color=MUTED)
+                        fontsize=7.2, color=INK)
+        dark = c not in ("#F0E442", "#56B4E9")      # keep the count legible
         ax.annotate(str(rem), (rem, i), xytext=(-4, 0), textcoords="offset points",
-                    va="center", ha="right", fontsize=7.5, color="white", zorder=4)
+                    va="center", ha="right", fontsize=7.5,
+                    color="white" if dark else INK, zorder=4)
         if gates[i]:
             ax.annotate(gates[i], (0, i), xytext=(3, -9), textcoords="offset points",
                         va="center", fontsize=6.3, color=MUTED, zorder=4)
@@ -109,6 +134,7 @@ def panel(ax, window: str, title: str) -> None:
     ax.set_yticklabels(labels, fontsize=7.6)
     ax.invert_yaxis()
     ax.set_xlim(0, n0 * 1.12)
+    ax.set_ylim(len(labels) - 0.2, -0.6)
     ax.set_xlabel("features", color=INK)
     ax.set_title(title, loc="left", color=INK)
     ax.xaxis.grid(True, color=GRID, lw=0.4, zorder=0)
@@ -116,6 +142,7 @@ def panel(ax, window: str, title: str) -> None:
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
     ax.tick_params(axis="y", length=0)
+    return skipped
 
 
 def main() -> None:
@@ -124,17 +151,25 @@ def main() -> None:
     axes = [axes] if len(windows) == 1 else list(axes)
     titles = {"t0": "t0 window — 23 wells, 223 movies",
               "30min": "30 min window — 12 wells, 48 movies"}
-    for ax, w in zip(axes, windows):
-        panel(ax, w, titles.get(w, w))
+    skipped = {w: panel(ax, w, titles.get(w, w)) for ax, w in zip(axes, windows)}
 
+    # colour names the step (and repeats the axis label); the solid/pale split
+    # is survives-vs-dropped and the hatch is quality-vs-compression, so both
+    # distinctions hold without colour
     fig.legend(handles=[
-        Patch(facecolor=BAR, label="kept at this step"),
-        Patch(facecolor=DROP, edgecolor=MUTED, lw=0.5,
+        Patch(facecolor=MUTED, label="survives this step"),
+        Patch(facecolor=lighten(MUTED), edgecolor=MUTED, lw=0.6,
               label="dropped: not a measurement"),
-        Patch(facecolor=DROP, edgecolor=MUTED, lw=0.5, hatch="///",
+        Patch(facecolor=lighten(MUTED), edgecolor=MUTED, lw=0.6, hatch="////",
               label="dropped: duplicates a feature already kept"),
     ], loc="lower center", ncol=3, frameon=False, handlelength=1.4,
         bbox_to_anchor=(0.5, -0.01))
+
+    note = "; ".join(f"{', '.join(v)} \u2014 {k}" for k, v in skipped.items() if v)
+    if note:
+        fig.text(0.5, -0.055,
+                 f"gates that rejected nothing are not drawn ({note})",
+                 ha="center", fontsize=6.6, color=MUTED, style="italic")
 
     fig.suptitle("Condition-blind feature selection: the virus labels are never read",
                  x=0.005, ha="left", fontsize=9.5, color=INK)

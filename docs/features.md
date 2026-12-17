@@ -159,6 +159,12 @@ funnel. Regenerate the figure with
 
 ![The selection funnel, both windows](selection_funnel.svg)
 
+The figure draws only the gates that reject something, so checks 2 and 3 are absent
+from the t0 panel and check 2 from the 30 min panel; the table below keeps every step,
+because a gate that rejects nothing is a result worth stating. Colour names the step
+and repeats the axis label, pale means dropped, and hatching separates *duplicates a
+kept feature* from *not a measurement*, so nothing rests on colour alone.
+
 | # | step | what it asks | gate | flag | t0: dropped → left | 30 min: dropped → left |
 |---|---|---|---|---|---|---|
 | 0 | candidates | everything `make_features.py` can compute | — | `--all` | — → **87** | — → **87** |
