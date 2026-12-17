@@ -57,7 +57,7 @@ STEPS = [
 DX = 1.35         # x between node columns
 NW = 0.13         # width of a node bar
 GAP = 3.0         # feature-units between the stream and a reject stub
-GAP2 = 7.5        # feature-units between the nodes of the last column
+GAP2 = 5.5        # feature-units between the nodes of the last column
 
 plt.rcParams.update({"font.size": 10, "text.color": INK})
 
@@ -171,14 +171,13 @@ def draw(ax, window: str):
 
     # ---- the outcome and reject nodes, and their labels ----
     lab = x_out + NW + 0.08
-    blocks = [("kept", kept, QUALITY, f"{kept}  features", "main set,  |ρ| ≤ 0.90"),
-              ("compact", n_compact, COMPACT, f"{n_compact}  compact",
-               f"|ρ| ≤ 0.75 instead — {both} of the {n_compact} are among the {kept}"),
+    blocks = [("kept", kept, QUALITY, f"{kept}  features", ""),
+              ("compact", n_compact, COMPACT, f"{n_compact}  compact", ""),
               (red[0], drop_red, tint(REDUNDANCY, 0.3),
-               f"−{drop_red}  {red[0]}  ({red[1]})", "")]
-    # a rejected flow gets ONE line -- a 2-feature node is thinner than a
-    # two-line label, and the threshold fits in a parenthesis
-    blocks += [(r[0], r[2], tint(r[5], 0.42), f"−{r[2]}  {r[0]}  ({r[1]})", "")
+               f"−{drop_red}  {red[0]}", "")]
+    # a rejected flow gets ONE short line: a 2-feature node is thinner than a
+    # two-line label, and the thresholds are in the table in docs/features.md
+    blocks += [(r[0], r[2], tint(r[5], 0.42), f"−{r[2]}  {r[0]}", "")
                for r in quality[::-1]]
     for name, h, colour, title, sub in blocks:
         y0 = slot[name]
@@ -193,7 +192,7 @@ def draw(ax, window: str):
                         textcoords="offset points", va="center", fontsize=8.3,
                         color=MUTED, zorder=6)
 
-    ax.set_xlim(-0.12, x_out + 3.4)
+    ax.set_xlim(-0.12, x_out + 2.6)
     ax.set_ylim(-20, depth)
     ax.invert_yaxis()
     ax.axis("off")
@@ -204,20 +203,14 @@ def main() -> None:
     window = next((a.split("=", 1)[1] for a in sys.argv[1:]
                    if a.startswith("--window=")), "t0")
     fig, ax = plt.subplots(figsize=(8.8, 5.0))
-    skipped, n0, kept, n_compact = draw(ax, window)
+    _, n0, kept, _ = draw(ax, window)
 
-    wells = {"t0": "23 wells, 223 movies", "30min": "12 wells, 48 movies"}
+    # one line of text above the diagram, nothing below it: the wells, the
+    # gates that rejected nothing and the thresholds are all in docs/features.md
     fig.suptitle(f"Feature selection, {window}: {n0} candidates → {kept} features",
-                 x=0.02, y=0.995, ha="left", fontsize=13.5, color=INK)
-    ax.set_title(f"{wells.get(window, '')} · the virus labels are never read — "
-                 f"every test asks whether a number is a measurement",
-                 loc="left", fontsize=9.5, color=MUTED, pad=4)
+                 x=0.02, y=0.99, ha="left", fontsize=13.5, color=INK)
 
-    if skipped:
-        fig.text(0.02, 0.01, "rejected nothing here, so not drawn: "
-                 + ", ".join(skipped), fontsize=8.5, color=MUTED)
-
-    fig.tight_layout(rect=(0, 0.04, 1, 0.965))
+    fig.tight_layout(rect=(0, 0.0, 1, 0.95))
     DOCS.mkdir(exist_ok=True)
     dest = DOCS / "selection_funnel.pdf"
     fig.savefig(dest, bbox_inches="tight")
