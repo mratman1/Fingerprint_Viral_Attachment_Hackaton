@@ -66,7 +66,9 @@ NW = 0.13         # width of a node bar
 GAP2 = 6.5        # drawn units between the nodes of the last column
 S = 0.62          # drawn units per feature: a leaner stream, more air
 
-plt.rcParams.update({"font.size": 10, "text.color": INK,
+# svg.hashsalt fixes matplotlib's clip-path ids, so re-rendering the committed
+# SVG gives the same bytes and a no-op shows up as a no-op in git
+plt.rcParams.update({"font.size": 10, "text.color": INK, "svg.hashsalt": "funnel",
                      "figure.facecolor": BG, "savefig.facecolor": BG,
                      "axes.facecolor": BG})
 
