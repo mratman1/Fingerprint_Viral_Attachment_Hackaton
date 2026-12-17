@@ -157,13 +157,14 @@ funnel. Regenerate the figure with
 `python3 -I code/features/plot_selection_funnel.py --svg`; the numbers come from
 `feature_manifest_<window>.csv`, nothing else.
 
-![The selection funnel, both windows](selection_funnel.svg)
+![The t0 selection funnel](selection_funnel.svg)
 
-The figure draws only the gates that reject something, so checks 2 and 3 are absent
-from the t0 panel and check 2 from the 30 min panel; the table below keeps every step,
-because a gate that rejects nothing is a result worth stating. Colour names the step
-and repeats the axis label, pale means dropped, and hatching separates *duplicates a
-kept feature* from *not a measurement*, so nothing rests on colour alone.
+The figure shows t0 only (`--windows=t0,30min` adds the second panel) and draws only
+the gates that reject something, so checks 2 and 3 are absent from it; the table below
+keeps every step, because a gate that rejects nothing is a result worth stating. Blue
+is *is this a measurement?* and orange *does it duplicate one already kept?*, solid is
+what survives and pale what that step removed — the row labels carry the thresholds, so
+nothing rests on colour.
 
 | # | step | what it asks | gate | flag | t0: dropped → left | 30 min: dropped → left |
 |---|---|---|---|---|---|---|

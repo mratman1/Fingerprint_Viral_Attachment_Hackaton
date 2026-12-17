@@ -1,28 +1,29 @@
 """
 The selection funnel: how 87 candidate descriptors become 21 (or 8).
 
-    python3 -I plot_selection_funnel.py              # both windows, from results/
-    python3 -I plot_selection_funnel.py --svg        # also the SVG docs/features.md embeds
+    python3 -I plot_selection_funnel.py                    # t0, PDF
+    python3 -I plot_selection_funnel.py --svg              # also the SVG docs/ embeds
+    python3 -I plot_selection_funnel.py --windows=t0,30min # both panels
 
 Reads the manifests written by select_features.py -- nothing else, no dataset --
 and counts the verdicts.  Each candidate carries the FIRST verdict it fails, so
 the counts are a true funnel: they sum to the number of candidates, and no
-feature is counted twice.
+feature is counted twice.  The script asserts that, rather than trusting it.
 
-The figure separates the two things the pipeline does, because they are not the
-same kind of decision:
+Two decisions keep the figure readable at a glance:
 
-  QUALITY GATES (checks 1a-3) ask whether a number is a MEASUREMENT -- does it
-  reproduce, is it free of movie-sampling noise, does it survive a change of
-  weighting, is it defined everywhere.  A feature dropped here is not a
-  measurement of this dataset at all.
+  TWO HUES, NOT SIX.  Blue = a quality gate, asking whether a number is a
+  MEASUREMENT at all; orange = redundancy, asking only whether a measurement
+  DUPLICATES one already kept.  Within each family the shade darkens down the
+  funnel.  Nothing rests on colour: every row is named, and solid-vs-pale
+  carries survives-vs-removed.
 
-  COMPRESSION (check 4) asks only whether a measurement DUPLICATES one already
-  kept.  Nothing is judged unreliable here; the information survives in its
-  partner, which is why the dropped bar is drawn hatched rather than solid.
-
-Greyscale-safe by construction: the only colours are inks, and the solid/hatched
-distinction carries the quality-vs-compression split on its own.
+  A GATE THAT REJECTS NOTHING IS NOT DRAWN.  At t0 that removes checks 2
+  (instrument) and 3 (support), which were full-width bars saying "nothing
+  happened here"; they are named in the footnote, because a gate rejecting
+  nothing is a result rather than an omission.  A gate that DOES reject is
+  always drawn, which is why support survives in the 30min panel -- dropping
+  it there would leave the funnel not adding up.
 """
 from __future__ import annotations
 
@@ -40,45 +41,48 @@ RESULTS = HERE.parents[1] / "results"
 DOCS = HERE.parents[1] / "docs"
 
 INK, MUTED, GRID = "#1a1a1a", "#8a8a8a", "#d8d8d8"
-START, COMPACT_C = "#4a4a4a", "#0072B2"
+QUALITY, REDUNDANCY, START = "#0072B2", "#D55E00", "#595959"
 
-# verdict in the manifest -> (row label, the gate, the row's colour).
-# Okabe-Ito throughout; one hue per step, the same hue in both panels.  The
-# colour is redundant -- every row is named and numbered on the axis -- so the
-# figure still reads in greyscale, which is the house rule.
+# verdict in the manifest -> (row label, shade of its family, family colour).
+# The threshold lives in the label, so no text floats between the bars.
 STEPS = [
-    ("unreliable (split-half)",       "1a  split-half by movie", "rel_split ≥ 0.5",       "#0072B2"),
-    ("unreliable (movie resampling)", "1b  movie resampling",    "rel_movie ≥ 0.5",       "#56B4E9"),
-    ("weighting-sensitive",           "1c  level consistency",   "level_rho ≥ 0.8",       "#009E73"),
-    ("instrument-driven",             "2   instrument",          "|instr_rho| ≤ 0.6",     "#F0E442"),
-    ("sparse (missing wells)",        "3   support",             "defined in every well", "#E69F00"),
-    ("redundant",                     "4   redundancy",          "|ρ| ≤ 0.90",            "#D55E00"),
+    # verdict in the manifest, row label, shade, family, name for the footnote
+    ("unreliable (split-half)",       "split-half by movie    ρ ≥ 0.5",  0.00, QUALITY,
+     "split-half"),
+    ("unreliable (movie resampling)", "movie resampling         ≥ 0.5",  0.22, QUALITY,
+     "movie resampling"),
+    ("weighting-sensitive",           "weighting consistency  ρ ≥ 0.8",  0.44, QUALITY,
+     "weighting consistency"),
+    ("instrument-driven",             "frame interval        |ρ| ≤ 0.6", 0.60, QUALITY,
+     "frame-interval trend"),
+    ("sparse (missing wells)",        "defined in every well",           0.72, QUALITY,
+     "support"),
+    ("redundant",                     "redundancy           |ρ| ≤ 0.90", 0.00, REDUNDANCY,
+     "redundancy"),
 ]
 
-# A gate that rejects nothing in a window is not drawn there: an empty row is
-# dead space, and at t0 checks 2 and 3 are both empty.  They are named under
-# the panel instead, because "this gate rejected nothing" is a result, not an
-# omission -- see docs/features.md.  A gate that DOES reject is always drawn,
-# which is why support survives in the 30min panel: dropping it there would
-# leave the funnel not adding up.
-
-def lighten(hex_colour: str, f: float = 0.74) -> tuple[float, float, float]:
-    """Mix a colour with white. f = 0 keeps it, f = 1 is white."""
-    r, g, b = (int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    return tuple(c + (1 - c) * f for c in (r, g, b))
-
-
 plt.rcParams.update({
-    "font.size": 8.5, "axes.titlesize": 9, "legend.fontsize": 7.2,
+    "font.size": 9, "axes.titlesize": 10, "legend.fontsize": 8,
     "axes.edgecolor": INK, "axes.labelcolor": INK,
     "text.color": INK, "xtick.color": INK, "ytick.color": INK,
 })
 
 
+RGB = tuple[float, float, float]
+
+
+def tint(colour, f: float) -> RGB:
+    """Mix a colour with white: f = 0 keeps it, f = 1 is white."""
+    if isinstance(colour, str):
+        colour = tuple(int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = colour
+    return (r + (1 - r) * f, g + (1 - g) * f, b + (1 - b) * f)
+
+
 def funnel(window: str):
     """(rows, n_candidates, n_compact, gates that rejected nothing).
 
-    A row is (label, gate, dropped, remaining_after, is_compression, colour).
+    A row is (label, dropped, remaining_after, colour).
     """
     man = RESULTS / window / f"feature_manifest_{window}.csv"
     if not man.exists():
@@ -86,13 +90,13 @@ def funnel(window: str):
     m = pd.read_csv(man)
     counts = m.verdict.value_counts()
     rows, skipped, left = [], [], len(m)
-    for verdict, label, gate, colour in STEPS:
+    for verdict, label, shade, family, short in STEPS:
         d = int(counts.get(verdict, 0))
         left -= d
-        if d == 0:                        # drew nothing, so it draws nothing
-            skipped.append(label.split("  ", 1)[-1].strip())
+        if d == 0:                        # rejected nothing, so it draws nothing
+            skipped.append(short)
             continue
-        rows.append((label, gate, d, left, verdict == "redundant", colour))
+        rows.append((label, d, left, tint(family, shade)))
     kept = int(counts.get("KEEP", 0))
     if left != kept:                      # the verdicts must partition the candidates
         sys.exit(f"{window}: funnel ends at {left} but {kept} are marked KEEP")
@@ -102,78 +106,73 @@ def funnel(window: str):
 def panel(ax, window: str, title: str) -> list[str]:
     rows, n0, n_compact, skipped = funnel(window)
     # the compact set is pruned from the SAME survivors as the main set, not
-    # from the main set itself: it is step 4 re-run at a tighter threshold, and
-    # it is not a subset of the 21
-    pre_red = rows[-2][3]
-    labels = ["    candidates"] + [r[0] for r in rows] + ["4'  redundancy, strict"]
-    gates = [""] + [r[1] for r in rows] + ["|ρ| ≤ 0.75, same survivors"]
-    remain = [n0] + [r[3] for r in rows] + [n_compact]
-    dropped = [0] + [r[2] for r in rows] + [pre_red - n_compact]
-    comp = [False] + [r[4] for r in rows] + [True]
-    colour = [START] + [r[5] for r in rows] + [COMPACT_C]
+    # from the main set itself: step 4 re-run at a tighter threshold, which is
+    # why it is not a subset of the 21
+    pre_red = rows[-2][2]
 
-    y = range(len(labels))
-    for i, (rem, drop, is_c, c) in enumerate(zip(remain, dropped, comp, colour)):
-        ax.barh(i, rem, color=c, height=0.62, zorder=3)
+    labels = ["all candidates"] + [r[0] for r in rows] + \
+             ["redundancy, strict   |ρ| ≤ 0.75"]
+    remain = [n0] + [r[2] for r in rows] + [n_compact]
+    dropped = [0] + [r[1] for r in rows] + [pre_red - n_compact]
+    colour = [START] + [r[3] for r in rows] + [tint(REDUNDANCY, 0.3)]
+
+    for i, (rem, drop, c) in enumerate(zip(remain, dropped, colour)):
+        ax.barh(i, rem, color=c, height=0.66, zorder=3)
         if drop:
-            ax.barh(i, drop, left=rem, height=0.62, zorder=3,
-                    color=lighten(c), edgecolor=c, lw=0.6,
-                    hatch="////" if is_c else None)
-            ax.annotate(f"−{drop}", (rem + drop, i), xytext=(4, 0),
+            # the same hue, nearly washed out: "this much left at this step"
+            ax.barh(i, drop, left=rem, height=0.66, zorder=3,
+                    color=tint(c, 0.78), edgecolor="none")
+            ax.annotate(f"−{drop}", (rem + drop, i), xytext=(5, 0),
                         textcoords="offset points", va="center",
-                        fontsize=7.2, color=INK)
-        dark = c not in ("#F0E442", "#56B4E9")      # keep the count legible
-        ax.annotate(str(rem), (rem, i), xytext=(-4, 0), textcoords="offset points",
-                    va="center", ha="right", fontsize=7.5,
-                    color="white" if dark else INK, zorder=4)
-        if gates[i]:
-            ax.annotate(gates[i], (0, i), xytext=(3, -9), textcoords="offset points",
-                        va="center", fontsize=6.3, color=MUTED, zorder=4)
+                        fontsize=8, color=MUTED)
+        ax.annotate(str(rem), (rem, i), xytext=(-6, 0), textcoords="offset points",
+                    va="center", ha="right", fontsize=9.5, color="white",
+                    fontweight="bold", zorder=4)
 
-    ax.set_yticks(list(y))
-    ax.set_yticklabels(labels, fontsize=7.6)
+    ax.set_yticks(range(len(labels)))
+    ax.set_yticklabels(labels, fontsize=8.5, family="DejaVu Sans Mono")
     ax.invert_yaxis()
-    ax.set_xlim(0, n0 * 1.12)
-    ax.set_ylim(len(labels) - 0.2, -0.6)
-    ax.set_xlabel("features", color=INK)
-    ax.set_title(title, loc="left", color=INK)
-    ax.xaxis.grid(True, color=GRID, lw=0.4, zorder=0)
-    ax.set_axisbelow(True)
-    for s in ("top", "right", "left"):
+    ax.set_xlim(0, n0 * 1.1)
+    ax.set_xticks([])
+    ax.set_title(title, loc="left", color=INK, pad=10)
+    for s in ("top", "right", "left", "bottom"):
         ax.spines[s].set_visible(False)
     ax.tick_params(axis="y", length=0)
     return skipped
 
 
 def main() -> None:
-    windows = [w for w in ("t0", "30min") if (RESULTS / w).exists()]
-    fig, axes = plt.subplots(1, len(windows), figsize=(4.6 * len(windows), 3.5))
+    # t0 is the window the submission is built on, so it is the default figure
+    want = next((a.split("=", 1)[1] for a in sys.argv[1:]
+                 if a.startswith("--windows=")), "t0").split(",")
+    windows = [w for w in want if (RESULTS / w).exists()]
+    if not windows:
+        sys.exit(f"no manifests for {want} under {RESULTS}")
+
+    fig, axes = plt.subplots(1, len(windows),
+                             figsize=(6.2 if len(windows) == 1 else 11.4, 2.9))
     axes = [axes] if len(windows) == 1 else list(axes)
-    titles = {"t0": "t0 window — 23 wells, 223 movies",
-              "30min": "30 min window — 12 wells, 48 movies"}
-    skipped = {w: panel(ax, w, titles.get(w, w)) for ax, w in zip(axes, windows)}
+    titles = {"t0": "t0 — 23 wells, 223 movies",
+              "30min": "30 min — 12 wells, 48 movies"}
+    skipped = {w: panel(ax, w, titles.get(w, w))
+               for ax, w in zip(axes, windows)}
 
-    # colour names the step (and repeats the axis label); the solid/pale split
-    # is survives-vs-dropped and the hatch is quality-vs-compression, so both
-    # distinctions hold without colour
     fig.legend(handles=[
-        Patch(facecolor=MUTED, label="survives this step"),
-        Patch(facecolor=lighten(MUTED), edgecolor=MUTED, lw=0.6,
-              label="dropped: not a measurement"),
-        Patch(facecolor=lighten(MUTED), edgecolor=MUTED, lw=0.6, hatch="////",
-              label="dropped: duplicates a feature already kept"),
-    ], loc="lower center", ncol=3, frameon=False, handlelength=1.4,
-        bbox_to_anchor=(0.5, -0.01))
+        Patch(facecolor=QUALITY, label="is it a measurement?"),
+        Patch(facecolor=REDUNDANCY, label="does it duplicate one already kept?"),
+    ], loc="lower center", ncol=2, frameon=False, handlelength=1.3,
+        bbox_to_anchor=(0.5, -0.04))
 
-    note = "; ".join(f"{', '.join(v)} \u2014 {k}" for k, v in skipped.items() if v)
+    one = len(windows) == 1          # no need to name the window if there is one
+    note = "; ".join(", ".join(v) + ("" if one else f" ({k})")
+                     for k, v in skipped.items() if v)
     if note:
-        fig.text(0.5, -0.055,
-                 f"gates that rejected nothing are not drawn ({note})",
-                 ha="center", fontsize=6.6, color=MUTED, style="italic")
+        fig.text(0.5, -0.12, f"gates that rejected nothing are not drawn: {note}",
+                 ha="center", fontsize=7, color=MUTED, style="italic")
 
-    fig.suptitle("Condition-blind feature selection: the virus labels are never read",
-                 x=0.005, ha="left", fontsize=9.5, color=INK)
-    fig.tight_layout(rect=(0, 0.06, 1, 0.95))
+    fig.suptitle("87 candidates → 21 features, without ever reading the virus labels",
+                 x=0.005, ha="left", fontsize=10.5, color=INK)
+    fig.tight_layout(rect=(0, 0.02, 1, 0.93))
 
     DOCS.mkdir(exist_ok=True)
     dest = DOCS / "selection_funnel.pdf"
