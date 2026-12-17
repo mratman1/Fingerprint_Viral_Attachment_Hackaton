@@ -54,54 +54,37 @@ folder has its own README with the exact commands.
 
 ## Summary of the solution
 
-The unit of analysis throughout is the **well at a specific acquisition window** (23 distinct wells; 3 acquisition windows (t0, t0+30min, t0+60min)). Movies and tracks within a well are not independent, so they are never counted as replicates.
+The unit of analysis is the **well in one acquisition window** (23 wells; t0, +30 min, +60 min).
+Movies and tracks within a well are not independent, so they are never counted as replicates.
+Methods are documented in each folder's own README.
 
-### 1. Feature selection: 87 candidates → 21, or 8 (`well-features/`)
+### 1. Feature selection — 87 candidates → 21, or 8 (`well-features/`)
 
-After QC (movies failing QC and degenerate, never-properly-localised tracks are dropped, without
-trimming genuinely immobile particles), the DC-MSS segmentation is collapsed into **87 candidate
-descriptors per well**: diffusion coefficients and moment-scaling slopes per motion state,
-confinement scale (radius of gyration at fixed observation times), anisotropy, track duration and
-straightness, state fractions, and dwell times (Kaplan–Meier restricted mean survival time, since
-most runs are cut off before they end).
+From the trajectories and their DC-MSS segmentation, 87 candidate descriptors are extracted per
+well (diffusivity, confinement scale, dwell times, duration, straightness, state fractions).
+A descriptor is kept only if it is a **reproducible
+measurement**, i.e. stable across split halves of a well's movies, insensitive to weighting and frame
+interval, defined everywhere, non-redundant. Based on thresholding, 21 or 8 features are retained.
 
-A descriptor is kept only if it is a **reproducible measurement**: stable across split halves of a
-well's movies, not dominated by movie-to-movie noise, insensitive to weighting and frame interval,
-defined in every well, and not redundant with one already kept. **The virus labels are never used
-here**, so the selection cannot manufacture the separation tested in step 2. This leaves **21
-features**, or **8** under a stricter redundancy threshold — the set to use for anything fitted,
-since 21 features on 23 wells is p ≈ n. Selection thresholds and pipeline constants are both swept
-to show the result does not hinge on them, and the whole pipeline is rerun on the 30 min window
-(`well-features-t30/`).
-
-### 2. Do the conditions separate? (`distinguishability/`, `statistical_analysis/`)
+### 2. Separation and significance (`distinguishability/`, `statistical_analysis/`)
 
 | test | result |
 |---|---|
-| **PCA** (labels unused) | 3 axes carry 85–88 % of the variance; PC1 is almost purely condition in the 8-feature set (η² = 0.81 vs 0.27 chance), imaging plate ≈ 0 |
-| **LDA**, leave-one-well-out vs shuffled labels | 0.74 (7 arms) and **0.96** (5 arms, NL63 merged) against a 0.11–0.20 null, p = 0.005 (floor) |
-| **Best feature pair**, exhaustive search with a search-level null | `seg_logD_CI_mean` + `rgT_logRg_T5_var` wins all four searches: 0.78–0.87 accuracy, p = 0.0005 (floor) |
+| **PCA**, labels unused | 3 axes hold 85–88 % of variance; PC1 ≈ pure condition (η² = 0.81 vs 0.27 chance), plate ≈ 0 |
+| **LDA**, leave-one-well-out vs shuffled labels | 0.74 (7 arms), **0.96** (5 arms) vs a 0.11–0.20 null, p = 0.005 (floor) |
+| **Best feature pair**, exhaustive + search-level null | `seg_logD_CI_mean` + `rgT_logRg_T5_var`, 0.78–0.87 accuracy, p = 0.0005 (floor) |
+| **Linear model per feature** | 11 of 21 differ by condition (FDR), partial η² up to 0.84 |
 | **PERMANOVA**, whole fingerprint | condition given batch: R² = 0.31, p < 0.001 |
-
-Per-feature linear models (condition + imaging batch, permutation p-values, FDR correction) agree:
-**11 of the 21 features differ by condition**, led by free-state and bound-state diffusivity, track
-duration and straightness (partial η² = 0.73–0.84). Details and caveats in
-[`distinguishability/RESULTS_t0.md`](distinguishability/RESULTS_t0.md).
 
 ### 3. Biological interpretation
 
-- **Wuhan engages the surface most tightly.** It has the lowest bound-state diffusivity in both cell
-  lines, the longest tracks, and reaches the highest particle density from a tenth of the inoculum
-  of the other conditions — consistent with avid, multivalent engagement of attachment factors such
-  as heparan sulfate.
-- **Omicron BA.1 sits between Wuhan and NL63** on exactly that axis, consistent with its reported
-  shift away from heparan-sulfate-dependent attachment, despite sharing ACE2 with Wuhan.
-- **Inactivated NL63 is indistinguishable from active NL63.** Nearly every LDA error is
-  active ↔ inactive within one cell line, and merging the two arms removes almost all error. A
-  negative result, and an informative one: inactivation does not change the surface-exploration
-  signature the way a different virus does.
-- **Cell line acts on a separate axis** — the spread of the radius of gyration, not diffusivity —
-  so virus identity and host surface are read out by different descriptors. **But LLC was imaged in
-  a single session**, so every cell-line difference is confounded with that session's batch effect.
-- **Density is a mediator, not a nuisance.** More virions bound is part of what differs between
-  conditions, so it is reported rather than residualised away by default.
+- **Wuhan engages the surface most tightly** — lowest bound-state diffusivity, longest tracks, and
+  the highest particle density from a tenth of the inoculum: avid, multivalent attachment.
+- **Omicron BA.1 sits between Wuhan and NL63** on that same axis, despite sharing ACE2 with Wuhan.
+- **Inactivated NL63 is indistinguishable from active NL63** — nearly every LDA error is
+  active ↔ inactive. Inactivation does not change the surface-exploration signature.
+- **Cell line loads on a different axis** (spread of the radius of gyration, not diffusivity), so
+  virus and host surface are read out by different descriptors. **LLC was imaged in one session**,
+  so cell-line differences are confounded with batch.
+- **Density is a mediator, not a nuisance**: more virions bound is part of what differs, so it is
+  reported rather than residualised away.
