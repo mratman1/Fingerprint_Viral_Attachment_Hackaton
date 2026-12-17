@@ -41,33 +41,41 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parents[1] / "results"
 DOCS = HERE.parents[1] / "docs"
 
-INK, MUTED = "#1a1a1a", "#8a8a8a"
-QUALITY, REDUNDANCY, COMPACT, START = "#0072B2", "#D55E00", "#009E73", "#4a4a4a"
+# The deck's palette: black ground, white type, and the three accent hues of
+# the three boxes -- magenta "select", coral "split", purple "collapse".
+BG, INK, MUTED = "#000000", "#ffffff", "#9a9a9a"
+MAGENTA, CORAL, PURPLE, LAVENDER = "#C45FB5", "#E2705A", "#9B55C4", "#D3A4E8"
+QUALITY, REDUNDANCY, COMPACT, START = MAGENTA, PURPLE, LAVENDER, "#6f6f6f"
 
 # verdict in the manifest -> (short name, the gate, which question it asks)
 STEPS = [
-    ("unreliable (split-half)",       "split-half by movie",   "ρ ≥ 0.5",    QUALITY),
-    ("unreliable (movie resampling)", "movie resampling",      "≥ 0.5",      QUALITY),
-    ("weighting-sensitive",           "weighting consistency", "ρ ≥ 0.8",    QUALITY),
-    ("instrument-driven",             "frame-interval trend",  "|ρ| ≤ 0.6",  QUALITY),
-    ("sparse (missing wells)",        "support",               "every well", QUALITY),
+    ("unreliable (split-half)",       "split-half by movie",   "ρ ≥ 0.5",    CORAL),
+    ("unreliable (movie resampling)", "movie resampling",      "≥ 0.5",      CORAL),
+    ("weighting-sensitive",           "weighting consistency", "ρ ≥ 0.8",    CORAL),
+    ("instrument-driven",             "frame-interval trend",  "|ρ| ≤ 0.6",  CORAL),
+    ("sparse (missing wells)",        "support",               "every well", CORAL),
     ("redundant",                     "redundancy",            "|ρ| ≤ 0.90", REDUNDANCY),
 ]
 
-DX = 1.35         # x between node columns
+DX = 1.95         # x between node columns
+OUT = 1.5         # extra x the survivors run past the last reject
 NW = 0.13         # width of a node bar
 GAP = 3.0         # feature-units between the stream and a reject stub
 GAP2 = 6.5        # drawn units between the nodes of the last column
 S = 0.62          # drawn units per feature: a leaner stream, more air
 
-plt.rcParams.update({"font.size": 10, "text.color": INK})
+plt.rcParams.update({"font.size": 10, "text.color": INK,
+                     "figure.facecolor": BG, "savefig.facecolor": BG,
+                     "axes.facecolor": BG})
 
 
 def tint(colour, f: float):
-    """Mix a colour with white: f = 0 keeps it, f = 1 is white."""
-    if isinstance(colour, str):
-        colour = tuple(int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    return tuple(c + (1 - c) * f for c in colour)
+    """Mix a colour toward the background: f = 0 keeps it, f = 1 vanishes."""
+    def rgb(c):
+        return tuple(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    colour = rgb(colour) if isinstance(colour, str) else colour
+    back = rgb(BG)
+    return tuple(c + (b - c) * f for c, b in zip(colour, back))
 
 
 def smooth(xs, knots):
@@ -87,7 +95,7 @@ def smooth(xs, knots):
 def ribbon(ax, x0, x1, top, bottom, colour, z=3, edge=False):
     xs = np.linspace(x0, x1, 400)
     ax.fill_between(xs, smooth(xs, bottom), smooth(xs, top), color=colour,
-                    edgecolor="white" if edge else "none",
+                    edgecolor=BG if edge else "none",
                     lw=1.2 if edge else 0, zorder=z)
 
 
@@ -126,9 +134,14 @@ def draw(ax, window: str):
     x_out = X[-1]
     t = lambda v: float(v) * S                # feature count -> drawn thickness
 
-    # Everything lands in one right-hand column, stacked in the order the
-    # flows already have inside the stream, so no ribbon crosses another and
-    # every label sits clear of the diagram.
+    # A rejected flow stops where it was rejected, one column to the right of
+    # its gate, and only the survivors run the full width: the further right a
+    # node sits, the later it is in the selection, so the hierarchy reads
+    # left-to-right as well as top-to-bottom.  Depth order is the order the
+    # flows already have inside the stream, so no ribbon crosses another.
+    stop = {r[0]: X[i + 1] for i, r in enumerate(quality)}
+    stop[red[0]] = x_out
+    x_keep = x_out + OUT                 # the survivors, furthest right
     slot, order = {}, [("kept", kept), ("compact", n_compact)]
     order += [(r[0], r[2]) for r in [red] + quality[::-1]]
     y = 0.0
@@ -143,10 +156,10 @@ def draw(ax, window: str):
         xa, xb = X[i] + NW, X[i + 1]
         ribbon(ax, xa, xb, [(xa, 0.0), (xb, 0.0)],
                [(xa, t(v_out)), (xb, t(v_out))], tint(QUALITY, 0.45))
-        # what this gate rejects, running on to its own node at the right
-        ribbon(ax, xa, x_out, [(xa, t(v_out)), (x_out, slot[name])],
-               [(xa, t(v_in)), (x_out, slot[name] + t(drop))],
-               tint(colour, 0.62), z=2)
+        # what this gate rejects, running on to its own node and stopping
+        ribbon(ax, xa, stop[name], [(xa, t(v_out)), (stop[name], slot[name])],
+               [(xa, t(v_in)), (stop[name], slot[name] + t(drop))],
+               tint(colour, 0.32), z=2)
     for i, v in enumerate(value):
         node(ax, X[i], 0.0, t(v), QUALITY if i else START)
         ax.annotate(f"{int(v)}", (X[i] + NW / 2, -8.5), ha="center", va="bottom",
@@ -159,36 +172,36 @@ def draw(ax, window: str):
     # ---- the last split: one surviving set per redundancy threshold ----
     _, gate_red, drop_red, v_in, _, _ = red
     xa = X[-2] + NW
-    ribbon(ax, xa, x_out, [(xa, 0.0), (x_out, slot["kept"])],
-           [(xa, t(kept)), (x_out, slot["kept"] + t(kept))], tint(QUALITY, 0.45))
+    ribbon(ax, xa, x_keep, [(xa, 0.0), (x_keep, slot["kept"])],
+           [(xa, t(kept)), (x_keep, slot["kept"] + t(kept))], tint(QUALITY, 0.45))
     ribbon(ax, xa, x_out, [(xa, t(kept)), (x_out, slot[red[0]])],
            [(xa, t(v_in)), (x_out, slot[red[0]] + t(drop_red))],
-           tint(REDUNDANCY, 0.55), z=2)
+           tint(REDUNDANCY, 0.35), z=2)
     # the compact set is an ALTERNATIVE pruning of the same survivors, not a
     # further step: the same 59 read at a tighter threshold, so it is drawn
     # faintly and labelled as an alternative rather than as a share
-    ribbon(ax, xa, x_out, [(xa, 0.0), (x_out, slot["compact"])],
-           [(xa, t(n_compact)), (x_out, slot["compact"] + t(n_compact))],
-           tint(COMPACT, 0.62), z=1)
+    ribbon(ax, xa, x_keep, [(xa, 0.0), (x_keep, slot["compact"])],
+           [(xa, t(n_compact)), (x_keep, slot["compact"] + t(n_compact))],
+           tint(COMPACT, 0.35), z=1)
 
     # ---- the outcome and reject nodes, and their labels ----
     # The correlation threshold is the one number the figure keeps, because it
     # is what separates the two survivor sets: the 21 and the 8 are the same
     # 59 features pruned at |ρ| ≤ 0.90 and at |ρ| ≤ 0.75.
-    lab = x_out + NW + 0.08
-    blocks = [("kept", kept, QUALITY, f"{kept}  features", "|ρ| ≤ 0.90"),
-              ("compact", n_compact, COMPACT, f"{n_compact}  compact",
+    blocks = [("kept", kept, x_keep, QUALITY, f"{kept}  features", "|ρ| ≤ 0.90"),
+              ("compact", n_compact, x_keep, COMPACT, f"{n_compact}  compact",
                "|ρ| ≤ 0.75"),
-              (red[0], drop_red, tint(REDUNDANCY, 0.3),
+              (red[0], drop_red, x_out, REDUNDANCY,
                f"−{drop_red}  {red[0]}", "|ρ| ≤ 0.90")]
     # a rejected quality flow gets ONE short line: a 2-feature node is thinner
     # than a two-line label, and those gates' thresholds are in docs/features.md
-    blocks += [(r[0], r[2], tint(r[5], 0.42), f"−{r[2]}  {r[0]}", "")
+    blocks += [(r[0], r[2], stop[r[0]], r[5], f"−{r[2]}  {r[0]}", "")
                for r in quality[::-1]]
-    for name, h, colour, title, sub in blocks:
+    for name, h, x, colour, title, sub in blocks:
         y0, h = slot[name], t(h)
-        node(ax, x_out, y0, h, colour)
+        node(ax, x, y0, h, colour)
         big = name in ("kept", "compact")
+        lab = x + NW + 0.10
         ax.annotate(title, (lab, y0 + h / 2), va="center",
                     fontsize=12.5 if name == "kept" else (11 if big else 9.8),
                     color=colour if big else INK,
@@ -198,7 +211,7 @@ def draw(ax, window: str):
                         textcoords="offset points", va="center", fontsize=8.5,
                         color=MUTED, zorder=6)
 
-    ax.set_xlim(-0.12, x_out + 2.6)
+    ax.set_xlim(-0.12, x_keep + 2.6)
     ax.set_ylim(-20, depth)
     ax.invert_yaxis()
     ax.axis("off")
@@ -208,13 +221,13 @@ def draw(ax, window: str):
 def main() -> None:
     window = next((a.split("=", 1)[1] for a in sys.argv[1:]
                    if a.startswith("--window=")), "t0")
-    fig, ax = plt.subplots(figsize=(8.8, 5.0))
+    fig, ax = plt.subplots(figsize=(10.4, 5.2))
     _, n0, kept, _ = draw(ax, window)
 
     # one line of text above the diagram, nothing below it: the wells, the
     # gates that rejected nothing and the thresholds are all in docs/features.md
     fig.suptitle(f"Feature selection, {window}: {n0} candidates → {kept} features",
-                 x=0.02, y=0.99, ha="left", fontsize=13.5, color=INK)
+                 x=0.015, y=0.99, ha="left", fontsize=14.5, color=INK)
 
     fig.tight_layout(rect=(0, 0.0, 1, 0.95))
     DOCS.mkdir(exist_ok=True)
