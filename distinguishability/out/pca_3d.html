@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PCA of 25 features, 23 wells</title>
+<style>
+  body { margin:0; font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+          color:#191919; background:#fff; }
+  #wrap { display:flex; height:100vh; }
+  #stage { flex:1; position:relative; }
+  canvas { display:block; cursor:grab; }
+  canvas.drag { cursor:grabbing; }
+  #side { width:260px; padding:18px 20px; border-left:1px solid #e4e4e4; overflow:auto; }
+  h1 { font-size:15px; margin:0 0 4px; }
+  p.sub { color:#666; margin:0 0 16px; font-size:12px; }
+  .key { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:12px; }
+  .sw { width:14px; height:14px; border-radius:50%; border:2px solid; }
+  .tri { width:0; height:0; border-left:7px solid transparent;
+          border-right:7px solid transparent; border-bottom:12px solid #666; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em;
+        color:#666; margin:18px 0 6px; font-weight:600; }
+  #tip { position:absolute; pointer-events:none; background:#191919; color:#fff;
+          padding:6px 9px; border-radius:5px; font-size:11.5px; opacity:0;
+          transition:opacity .1s; white-space:nowrap; z-index:5; }
+  button { font:inherit; font-size:12px; padding:5px 10px; margin:2px 4px 2px 0;
+            border:1px solid #d4d4d4; background:#fff; border-radius:5px; cursor:pointer; }
+  button:hover { background:#f4f4f4; }
+  button.on { background:#257de0; color:#fff; border-color:#257de0; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="c"></canvas><div id="tip"></div></div>
+  <div id="side">
+    <h1>PCA of 25 features, 23 wells</h1>
+    <p class="sub">PC1 46%, PC2 31%, PC3 7% — 84% of the variance between them.</p>
+    <h2>Virus</h2><div class="key"><span class="sw" style="background:#257de0;border-color:#257de0"></span>Wuhan</div><div class="key"><span class="sw" style="background:#f47230;border-color:#f47230"></span>Omicron</div><div class="key"><span class="sw" style="background:#00b894;border-color:#00b894"></span>NL63</div><div class="key"><span class="sw" style="background:#fff;border-color:#666"></span>inactivated (hollow)</div>
+    <h2>Cell line</h2><div class="key"><span class="sw" style="background:#666;border-color:#666"></span>Calu-3</div><div class="key"><span class="tri"></span>LLC</div>
+    <h2>View</h2>
+    <button id="lab">Labels</button><button id="spin">Spin</button>
+    <button id="reset">Reset</button>
+    <h2>Controls</h2>
+    <p class="sub">Drag to rotate &middot; scroll to zoom &middot; hover a point for its well.</p>
+  </div>
+</div>
+<script>
+const DATA = [{"p": [0.36844991341951155, 0.7630897783984565, -0.20186999292198576], "name": "Calu3_D1_W1", "combo": "Calu-3 \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "dot", "filled": true}, {"p": [0.15797231592828276, 0.3118570123872369, -0.1029495274252869], "name": "Calu3_D1_W2", "combo": "Calu-3 \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "dot", "filled": true}, {"p": [0.6371274695722915, -0.10947639043286517, -0.27215284882834656], "name": "Calu3_D1_W3", "combo": "Calu-3 \u2014 NL63 inactive", "color": "#00b894", "marker": "dot", "filled": false}, {"p": [0.12560748727369847, -0.0302841349565591, -0.2083654997072549], "name": "Calu3_D1_W4", "combo": "Calu-3 \u2014 NL63 inactive", "color": "#00b894", "marker": "dot", "filled": false}, {"p": [0.6915323621405303, -0.1385953174876362, -0.04648615011324506], "name": "Calu3_D1_W5", "combo": "Calu-3 \u2014 NL63 active", "color": "#00b894", "marker": "dot", "filled": true}, {"p": [0.9144752662190833, -0.09611021880610672, 0.1571542146867836], "name": "Calu3_D1_W6", "combo": "Calu-3 \u2014 NL63 active", "color": "#00b894", "marker": "dot", "filled": true}, {"p": [0.8130856695219418, 0.47439919394194313, 0.5652742525449422], "name": "Calu3_D1_W7", "combo": "Calu-3 \u2014 Omicron BA.1", "color": "#f47230", "marker": "dot", "filled": true}, {"p": [0.3705326262981914, 0.18720861460555757, 0.24838774944566439], "name": "Calu3_D1_W8", "combo": "Calu-3 \u2014 Omicron BA.1", "color": "#f47230", "marker": "dot", "filled": true}, {"p": [-0.13239964660215683, 0.5744020259449575, -0.0772608140070282], "name": "Calu3_D2_W1", "combo": "Calu-3 \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "dot", "filled": true}, {"p": [-0.6415304006752048, 0.6739075966245994, -0.09233396899457715], "name": "Calu3_D2_W2", "combo": "Calu-3 \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "dot", "filled": true}, {"p": [0.6278763348292234, -0.10994109752600424, -0.08470305540807511], "name": "Calu3_D2_W3", "combo": "Calu-3 \u2014 NL63 inactive", "color": "#00b894", "marker": "dot", "filled": false}, {"p": [0.7001678037838104, -0.20297450859448096, -0.09380253097163238], "name": "Calu3_D2_W4", "combo": "Calu-3 \u2014 NL63 inactive", "color": "#00b894", "marker": "dot", "filled": false}, {"p": [-0.11020853424642793, -0.2767927342050158, -0.23008366929644128], "name": "Calu3_D2_W5", "combo": "Calu-3 \u2014 NL63 active", "color": "#00b894", "marker": "dot", "filled": true}, {"p": [0.23083219056881746, -0.24727619992172364, -0.1643749422964727], "name": "Calu3_D2_W6", "combo": "Calu-3 \u2014 NL63 active", "color": "#00b894", "marker": "dot", "filled": true}, {"p": [-0.4878139223021768, -0.10826503834831284, 0.2932106412164748], "name": "Calu3_D2_W7", "combo": "Calu-3 \u2014 Omicron BA.1", "color": "#f47230", "marker": "dot", "filled": true}, {"p": [-0.2671501146349463, -0.0730732190840563, 0.3467148530493426], "name": "Calu3_D2_W8", "combo": "Calu-3 \u2014 Omicron BA.1", "color": "#f47230", "marker": "dot", "filled": true}, {"p": [-0.9037201140951177, 0.22261282544892863, 0.18668631973510103], "name": "LLC_D1_W1", "combo": "LLC \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "tri", "filled": true}, {"p": [-0.49186279508320596, 0.5737845349116681, -0.15325891894978755], "name": "LLC_D1_W2", "combo": "LLC \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "tri", "filled": true}, {"p": [-1.0, 0.5630917436590294, -0.09324800569614519], "name": "LLC_D1_W3", "combo": "LLC \u2014 Wuhan (ancestral)", "color": "#257de0", "marker": "tri", "filled": true}, {"p": [-0.4978233364544294, -0.6455906804632051, 0.08645338813734312], "name": "LLC_D1_W4", "combo": "LLC \u2014 NL63 active", "color": "#00b894", "marker": "tri", "filled": true}, {"p": [-0.37479604054382837, -0.7851819124525444, -0.01711266967906499], "name": "LLC_D1_W6", "combo": "LLC \u2014 NL63 inactive", "color": "#00b894", "marker": "tri", "filled": false}, {"p": [-0.5421347402105966, -0.8197314018590597, 0.13364280228593886], "name": "LLC_D1_W7", "combo": "LLC \u2014 NL63 inactive", "color": "#00b894", "marker": "tri", "filled": false}, {"p": [-0.18821979470729888, -0.7010604717847966, -0.179521626806241], "name": "LLC_D1_W8", "combo": "LLC \u2014 NL63 active", "color": "#00b894", "marker": "tri", "filled": true}], AXES = [{"from": [-1.15, 0, 0], "to": [1.15, 0, 0], "label": "PC1 (46%)"}, {"from": [0, -1.15, 0], "to": [0, 1.15, 0], "label": "PC2 (31%)"}, {"from": [0, 0, -1.15], "to": [0, 0, 1.15], "label": "PC3 (7%)"}];
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const stage = document.getElementById("stage"), tip = document.getElementById("tip");
+let yaw = -0.6, pitch = 0.35, zoom = 1, showLab = false, spin = false, hover = -1;
+let W = 0, H = 0, dpr = window.devicePixelRatio || 1;
+
+function resize() {
+  W = stage.clientWidth; H = stage.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+}
+window.addEventListener("resize", resize);
+
+// orthographic projection: rotate about the vertical axis, then tilt
+function project(p) {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const x = p[0] * cy + p[2] * sy;
+  const z = -p[0] * sy + p[2] * cy;
+  const y = p[1] * cp - z * sp;
+  const d = p[1] * sp + z * cp;              // depth, for painter's order
+  const s = Math.min(W, H) * 0.34 * zoom;
+  return [W / 2 + x * s, H / 2 - y * s, d];
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // axes through the origin
+  ctx.lineWidth = 1;
+  for (const a of AXES) {
+    const p0 = project(a.from), p1 = project(a.to);
+    ctx.strokeStyle = "#d4d4d4";
+    ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke();
+    ctx.fillStyle = "#666"; ctx.font = "11px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(a.label, p1[0], p1[1]);
+  }
+  const order = DATA.map((d, i) => [project(d.p)[2], i]).sort((a, b) => a[0] - b[0]);
+  for (const [, i] of order) {
+    const d = DATA[i], q = project(d.p);
+    const r = (i === hover ? 9 : 7) * Math.sqrt(zoom);
+    ctx.lineWidth = 2; ctx.strokeStyle = d.color;
+    ctx.fillStyle = d.filled ? d.color : "#fff";
+    ctx.beginPath();
+    if (d.marker === "tri") {
+      ctx.moveTo(q[0], q[1] - r); ctx.lineTo(q[0] + r, q[1] + r * 0.8);
+      ctx.lineTo(q[0] - r, q[1] + r * 0.8); ctx.closePath();
+    } else { ctx.arc(q[0], q[1], r, 0, 6.2832); }
+    ctx.fill(); ctx.stroke();
+    if (showLab) {
+      ctx.fillStyle = "#191919"; ctx.font = "10px sans-serif";
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(d.name, q[0] + r + 3, q[1] - 2);
+    }
+  }
+}
+
+let drag = false, lx = 0, ly = 0;
+cv.addEventListener("mousedown", e => { drag = true; lx = e.clientX; ly = e.clientY;
+                                        cv.classList.add("drag"); });
+window.addEventListener("mouseup", () => { drag = false; cv.classList.remove("drag"); });
+window.addEventListener("mousemove", e => {
+  if (drag) {
+    yaw += (e.clientX - lx) * 0.01; pitch += (e.clientY - ly) * 0.01;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch));
+    lx = e.clientX; ly = e.clientY; draw(); return;
+  }
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = -1, bd = 14;
+  DATA.forEach((d, i) => {
+    const q = project(d.p), dist = Math.hypot(q[0] - mx, q[1] - my);
+    if (dist < bd) { bd = dist; best = i; }
+  });
+  if (best !== hover) { hover = best; draw(); }
+  if (best >= 0) {
+    tip.innerHTML = "<b>" + DATA[best].name + "</b><br>" + DATA[best].combo;
+    tip.style.left = (mx + 14) + "px"; tip.style.top = (my - 8) + "px"; tip.style.opacity = 1;
+  } else { tip.style.opacity = 0; }
+});
+cv.addEventListener("wheel", e => {
+  e.preventDefault(); zoom *= e.deltaY < 0 ? 1.08 : 0.926;
+  zoom = Math.max(0.35, Math.min(5, zoom)); draw();
+}, { passive: false });
+
+document.getElementById("lab").onclick = e => {
+  showLab = !showLab; e.target.classList.toggle("on", showLab); draw(); };
+document.getElementById("reset").onclick = () => {
+  yaw = -0.6; pitch = 0.35; zoom = 1; draw(); };
+const spinBtn = document.getElementById("spin");
+spinBtn.onclick = () => { spin = !spin; spinBtn.classList.toggle("on", spin); tick(); };
+function tick() { if (!spin) return; yaw += 0.004; draw(); requestAnimationFrame(tick); }
+resize();
+</script>
+</body>
+</html>
