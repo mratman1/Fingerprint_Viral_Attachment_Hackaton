@@ -149,6 +149,45 @@ A feature gets the **first** verdict it fails:
 Spearman is the Pearson correlation of ranks over wells with both values finite, NaN
 below 5 usable wells; groups need ≥ 5 wells for checks 2 and the density annotation.
 
+### The funnel, step by step
+
+Because each candidate carries the **first** verdict it fails, the counts partition the
+87 candidates exactly — no feature is counted twice, and the columns below are a true
+funnel. Regenerate the figure with
+`python3 -I code/features/plot_selection_funnel.py --svg`; the numbers come from
+`feature_manifest_<window>.csv`, nothing else.
+
+![The selection funnel, both windows](selection_funnel.svg)
+
+| # | step | what it asks | gate | flag | t0: dropped → left | 30 min: dropped → left |
+|---|---|---|---|---|---|---|
+| 0 | candidates | everything `make_features.py` can compute | — | `--all` | — → **87** | — → **87** |
+| 1a | split-half by movie | same ranking of wells from two random halves of a well's movies, median over 20 splits | `rel_split` ≥ 0.5 | `--rel-min` | 21 → 66 | 20 → 67 |
+| 1b | movie resampling | between-well spread not explained by movie-sampling noise | `rel_movie` ≥ 0.5 | `--relmov-min` | 2 → 64 | 2 → 65 |
+| 1c | level consistency | same ranking whether segments or tracks are weighted equally | `level_rho` ≥ 0.8 | `--level-min` | 5 → 59 | 6 → 59 |
+| 2 | instrument | no consistent frame-interval trend within cell-line × replicate groups | \|`instr_rho`\| ≤ 0.6 | `--instr-max` | **0** → 59 | **0** → 59 |
+| 3 | support | defined in every well | `n_missing` = 0 | `--max-missing` | **0** → 59 | 7 → 52 |
+| 4 | redundancy | greedy, most-reliable-first: drop anything too correlated with an accepted feature | \|ρ\| ≤ 0.90 | `--red-max` | 38 → **21** | 32 → **20** |
+| 4′ | redundancy, strict | the same walk on the same survivors of step 3 | \|ρ\| ≤ 0.75 | `--compact-red-max` | 51 → **8** | 44 → **8** |
+
+Steps 1a–3 are quality gates: they ask whether a number is a *measurement*, and they
+remove about a third of the candidates. Step 4 is **compression, not quality** — the
+information in a dropped feature survives in the partner that absorbed it, which is why
+4 and 4′ are alternative endings of one pipeline rather than consecutive steps. The
+compact set is pruned from the 59 survivors of step 3, not from the 21, and is
+therefore **not a subset** of them.
+
+Two readings of the t0 column are worth stating plainly:
+
+- **Checks 2 and 3 rejected nothing at t0.** The largest `instr_rho` in the dataset is
+  0.43 against a 0.6 gate, and the check rejects nothing anywhere between gates of 0.5
+  and 0.8. It is reassurance, not a filter, and should not be cited as if it had done
+  work. At 30 min the support gate does bite (7 features), because 12 wells × 4 movies
+  leaves class blocks too thin to measure — that is where directed-state dwell dies.
+- **Only `--red-max` changes the answer.** It spans 6 features at 0.60 and 53 at 0.99,
+  while the other four thresholds together move the kept set by at most four features
+  anywhere in their range (see the sweep below).
+
 ### Sensitivity
 
 The pipeline rests on two sets of constants, and both have been swept. Neither sweep

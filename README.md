@@ -51,6 +51,7 @@ cd code/features
 python3 -I make_features.py    $DS --window=t0                #  ~40 s
 python3 -I select_features.py  $DS --window=t0 --splits 20    #  ~45 s
 python3 -I check_constants.py  $DS --window=t0                #  ~3 min
+python3 -I plot_selection_funnel.py --svg                     #  the funnel figure
 ./build_doc.sh                                                #  the feature PDF
 ```
 
@@ -68,6 +69,9 @@ python3 -I check_constants.py  $DS --window=t0                #  ~3 min
 - **`check_constants.py`** re-runs the pipeline with each hand-chosen constant perturbed
   and reports whether the wells keep their order, into
   `constant_sensitivity_<window>.csv`.
+- **`plot_selection_funnel.py`** draws the funnel — 87 candidates to 21 or 8, step by
+  step, both windows — from the manifests alone. It reads no dataset.
+  [`docs/selection_funnel.svg`](docs/selection_funnel.svg)
 
 ### 2 · Do the conditions separate? — `code/distinguishability/`
 
