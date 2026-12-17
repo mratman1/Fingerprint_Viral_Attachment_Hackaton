@@ -1,22 +1,22 @@
 # Distinguishability of the t0 fingerprint — results
 
-The three scripts in `code/distinguishability/` were run on the two t0 per-well feature
+The scripts in `code/feature_analysis/` were run on the two t0 per-well feature
 tables produced by `code/features/`: the **21-feature** main set (`features_t0_per_well.csv`, redundancy pruned at
 ρ ≤ 0.90) and the **8-feature compact** set (`features_t0_compact_per_well.csv`, pruned at ρ ≤ 0.75).
 Unit of analysis: the well. 23 wells, 7 condition arms (cell line × virus × NL63 activity), or 5 arms
 when NL63 active and inactive are merged (`--classes 5`).
 
-Commands (figures land in `results/distinguishability/<tag>/` and are not committed —
-`.gitignore` excludes `*.png`; the methods are in [`docs/distinguishability.md`](../docs/distinguishability.md)):
+Commands (figures land in `results/feature_analysis/<n>_features/` and are not committed —
+`.gitignore` excludes `*.png`; the methods are in [`docs/feature_analysis.md`](../docs/feature_analysis.md)):
 
 ```bash
-cd code/distinguishability
+cd code/feature_analysis
 R=../../results
-python3 -I pca.py        $R/t0/features_t0_per_well.csv --out $R/distinguishability/pca_21
-python3 -I lda.py        $R/t0/features_t0_per_well.csv --classes 7 --out $R/distinguishability/lda_21
-python3 -I separation.py $R/t0/features_t0_per_well.csv --classes 7 --out $R/distinguishability/sep_21
-# and the same three with features_t0_compact_per_well.csv (tags *_8)
-# and with --classes 5 (tags *_c5)
+python3 -I pca.py        $R/t0/features_t0_per_well.csv
+python3 -I lda.py        $R/t0/features_t0_per_well.csv
+python3 -I separation.py $R/t0/features_t0_per_well.csv
+# and the same three with features_t0_compact_per_well.csv, which land in
+# 8_features/ of their own accord; --classes 5 needs an explicit --out
 ```
 
 ## 1. PCA — unsupervised, labels never used

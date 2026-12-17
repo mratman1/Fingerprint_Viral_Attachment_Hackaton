@@ -30,7 +30,7 @@ and is passed to every script as an argument; `.gitignore` keeps the data out of
 ```
 SARS2_surface_dynamics_hackathon/   organisers' material + the raw data you drop in
 code/features/                      per-well feature vectors: build, select, sweep
-code/distinguishability/            PCA, LDA, best feature-pair search
+code/feature_analysis/              PCA, LDA, clustering, best feature-pair search
 code/statistics/                    per-feature tests and the whole-fingerprint test
 results/t0/  results/30min/         the per-well tables these produce (committed)
 docs/                               how each method works, and why
@@ -76,14 +76,26 @@ python3 -I plot_selection_funnel.py --svg                     #  the funnel figu
   (`--window=30min` for the other), `--svg` also writes the copy `docs/` embeds:
   [`docs/selection_funnel.svg`](docs/selection_funnel.svg)
 
-### 2 · Do the conditions separate? — `code/distinguishability/`
+### 2 · Do the conditions separate? — `code/feature_analysis/`
 
 ```bash
-cd code/distinguishability
+cd code/feature_analysis
 R=../../results
-python3 -I pca.py        $R/t0/features_t0_per_well.csv         --out $R/distinguishability/pca_t0_21
-python3 -I lda.py        $R/t0/features_t0_compact_per_well.csv --classes 5 --out $R/distinguishability/lda_t0_8_c5
-python3 -I separation.py $R/t0/features_t0_compact_per_well.csv --classes 5 --out $R/distinguishability/sep_t0_8_c5
+
+# output lands in results/feature_analysis/<n>_features/, so the 21- and
+# 8-feature runs never overwrite each other
+python3 -I pca.py        $R/t0/features_t0_per_well.csv
+python3 -I lda.py        $R/t0/features_t0_per_well.csv
+python3 -I separation.py $R/t0/features_t0_per_well.csv
+python3 -I clustering.py $R/t0/features_t0_per_well.csv
+
+# the compact set, and the 5-class variant (--out keeps it off the 7-class run)
+python3 -I lda.py $R/t0/features_t0_compact_per_well.csv
+python3 -I lda.py $R/t0/features_t0_per_well.csv --classes 5 --out $R/feature_analysis/c5
+
+# these two take no feature table: the raw tracks, and the selection funnel
+python3 -I trajectory_msd.py --metric msd        # or --metric fracfree
+python3 -I feature_selection_diagram.py
 ```
 
 - **`pca.py`** — unsupervised check: labels never used, and each axis is reported with
@@ -134,7 +146,7 @@ Committed tables, one row per well, all keyed on `well_id`:
 | **Linear model per feature** | 11 of 21 differ by condition (FDR), partial η² up to 0.84 |
 | **PERMANOVA**, whole fingerprint | condition given batch: R² = 0.31, p < 0.001 |
 
-Caveats and the full tables: [`results/distinguishability_t0.md`](results/distinguishability_t0.md).
+Caveats and the full tables: [`results/feature_analysis_t0.md`](results/feature_analysis_t0.md).
 
 **Biological interpretation**
 
@@ -154,6 +166,6 @@ Caveats and the full tables: [`results/distinguishability_t0.md`](results/distin
 | file | what it covers |
 |---|---|
 | [`docs/features.md`](docs/features.md) | what a feature is, the five selection checks and their thresholds, the Kaplan–Meier dwell estimator, the constants sweep, how to use the two feature sets, and the 30 min window |
-| [`docs/distinguishability.md`](docs/distinguishability.md) | PCA, shrinkage LDA, the pair search, the three rankings and why F alone misleads |
+| [`docs/feature_analysis.md`](docs/feature_analysis.md) | PCA, shrinkage LDA, the pair search, the three rankings and why F alone misleads |
 | [`docs/statistics.md`](docs/statistics.md) | the OLS model, Freedman–Lane permutations, every output table, and what the p-values are worth |
 | [`docs/feature_reference.pdf`](docs/feature_reference.pdf) | every selected feature: definition, units, class, caveats |

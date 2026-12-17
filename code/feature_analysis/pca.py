@@ -15,6 +15,7 @@ Writes to out/:
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -22,11 +23,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.lines import Line2D
 
-TEXT, TEXT_2, FAINT = "#191919", "#666666", "#d4d4d4"
-VIRUS = {"Wuhan": "#257de0", "Omicron": "#f47230", "NL63": "#00b894"}
-MARKER = {"Calu-3": "o", "LLC": "^"}
+# The repo runs these with `python3 -I`, which drops the script's own folder
+# from sys.path. Put it back, so `common` resolves -- and only it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common import (FAINT, TEXT, VIRUS, add_common_args, bar_panel, eta2,
+                    legend_handles, load, out_dir, save, sign_key, style,
+                    virus_of, well_scatter, zscore)
 
 HTML_TEMPLATE = """<!DOCTYPE html>
 <html lang="en">
@@ -173,110 +177,20 @@ resize();
 """
 
 
-# <repo>/results/distinguishability/; pass --out to keep runs apart, e.g.
-# --out ../../results/distinguishability/lda_t0_21
-OUT_DEFAULT = Path(__file__).resolve().parents[2] / "results" / "distinguishability"
-
-
-def default_meta(features: Path) -> Path:
-    """The metadata table that belongs to a feature table, beside it.
-
-    features_t0_per_well.csv         -> metadata_t0_per_well.csv
-    features_30min_compact_per_well.csv -> metadata_30min_per_well.csv
-
-    so the same default works for either window and for either feature set,
-    instead of naming the t0 file and silently mismatching at 30min.
-    """
-    return features.parent / (features.name
-                              .replace("features_", "metadata_")
-                              .replace("compact_", ""))
-
-
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("features", type=Path,
-                   help="per-well feature table (well_id + one column per feature)")
-    p.add_argument("--meta", type=Path, default=None,
-                   help="per-well metadata; default: the metadata table beside the "
-                        "beside the feature table")
-    p.add_argument("--out", type=Path, default=OUT_DEFAULT)
-    return p.parse_args()
-
-
-def load(features, meta):
-    f = pd.read_csv(features).set_index("well_id").sort_index()
-    meta = meta or default_meta(features)
-    m = pd.read_csv(meta).set_index("well_id").sort_index()
-    if not f.index.equals(m.index):
-        raise SystemExit("feature and metadata wells do not match")
-    m["combo"] = m.cell_line + " — " + m.condition
-    return f, m
-
-
-def virus_of(condition):
-    return next(v for v in VIRUS if v.lower() in condition.lower())
+    return add_common_args(p).parse_args()
 
 
 def pca(X):
     """Plain PCA on z-scored features, by SVD.
 
-    Z-scoring first means every feature arrives with the same weight; without
-    it the axes would just follow whichever feature happens to have the largest
-    units. Loadings are the right singular vectors (unit norm), scores are the
-    wells projected onto them.
+    Loadings are the right singular vectors (unit norm); scores are the wells
+    projected onto them. The conditions are never shown to it.
     """
-    Z = (X - X.mean(0)) / X.std(0, ddof=1)
-    U, S, Vt = np.linalg.svd(Z, full_matrices=False)
-    var = S ** 2 / (S ** 2).sum()
-    return U * S, Vt, var
-
-
-def eta2(values, labels):
-    """Share of a component's spread that sits between conditions rather than
-    within them. The chance level is (k-1)/(n-1), printed alongside."""
-    grand = values.mean()
-    between = sum(len(g) * (g.mean() - grand) ** 2
-                  for _, g in pd.Series(values).groupby(labels.values))
-    return between / ((values - grand) ** 2).sum()
-
-
-def style(ax):
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
-        ax.spines[s].set_color("black")
-    ax.tick_params(colors="black", labelcolor=TEXT, labelsize=9)
-
-
-def groups_of(m):
-    return [m.condition.map(virus_of), m.cell_line,
-            m.condition.str.contains("inactive")]
-
-
-def scatter(ax, m, Z, i, j, var):
-    for (virus, cell, inactive), g in m.assign(x=Z[:, i], y=Z[:, j]).groupby(groups_of(m)):
-        c = VIRUS[virus]
-        ax.scatter(g.x, g.y, marker=MARKER[cell], s=95,
-                   facecolor="white" if inactive else c, edgecolor=c,
-                   linewidth=1.8, zorder=3)
-    ax.axhline(0, color=FAINT, lw=0.8, zorder=0)
-    ax.axvline(0, color=FAINT, lw=0.8, zorder=0)
-    ax.set_xlabel(f"PC{i + 1} ({var[i]:.0%})", color=TEXT)
-    ax.set_ylabel(f"PC{j + 1} ({var[j]:.0%})", color=TEXT)
-    ax.set_aspect("equal", adjustable="datalim")
-    style(ax)
-
-
-def legend_handles(m):
-    seen = {virus_of(c) for c in m.condition}
-    h = [Line2D([], [], ls="", marker="o", ms=9, color=c, label=v)
-         for v, c in VIRUS.items() if v in seen]
-    h += [Line2D([], [], ls="", marker=mk, ms=9, color=TEXT_2, label=c)
-          for c, mk in MARKER.items() if (m.cell_line == c).any()]
-    h += [Line2D([], [], ls="", marker="o", ms=9, mfc="white", mec=TEXT_2,
-                 mew=1.8, color="none", label="inactivated")]
-    return h
+    U, S, Vt = np.linalg.svd(zscore(X), full_matrices=False)
+    return U * S, Vt, S ** 2 / (S ** 2).sum()
 
 
 def write_interactive_3d(m, scores, var, cols, out):
@@ -324,10 +238,10 @@ def write_interactive_3d(m, scores, var, cols, out):
 
 def main():
     a = parse_args()
-    a.out.mkdir(parents=True, exist_ok=True)
     f, m = load(a.features, a.meta)
     cols = list(f.columns)
-    scores, load_, var = pca(f.values.astype(float))
+    out = out_dir(a.out, len(cols))
+    scores, loadings, var = pca(f.values.astype(float))
 
     n, k = len(m), m.combo.nunique()
     print(f"{n} wells, {len(cols)} features, {k} conditions")
@@ -344,10 +258,11 @@ def main():
     fig = plt.figure(figsize=(13.5, 6))
     gs = fig.add_gridspec(2, 2, width_ratios=[1.75, 1], hspace=0.4, wspace=0.25)
     big = fig.add_subplot(gs[:, 0])
-    scatter(big, m, scores, 0, 1, var)
+    pc = lambda i: f"PC{i + 1} ({var[i]:.0%})"
+    well_scatter(big, m, scores, 0, 1, pc(0), pc(1))
     big.legend(handles=legend_handles(m), frameon=False, fontsize=8.5,
                labelcolor=TEXT, loc="best")
-    scatter(fig.add_subplot(gs[0, 1]), m, scores, 0, 2, var)
+    well_scatter(fig.add_subplot(gs[0, 1]), m, scores, 0, 2, pc(0), pc(2))
 
     ax = fig.add_subplot(gs[1, 1])
     ax.bar(range(1, 9), var[:8] * 100, color=FAINT, edgecolor="white", lw=0.5)
@@ -355,32 +270,30 @@ def main():
     ax.set_ylabel("% of variance", color=TEXT)
     style(ax)
 
-    fig.suptitle("PCA: the conditions were not used to build these axes",
-                 fontsize=12, color=TEXT, x=0.005, ha="left")
-    fig.savefig(a.out / "pca_scores.png", facecolor="white", dpi=200,
-                bbox_inches="tight")
-    plt.close(fig)
+    save(fig, out, "pca_scores.png",
+         "PCA: the conditions were not used to build these axes")
 
-    fig, axes = plt.subplots(1, 3, figsize=(16, 6.5))
-    for ax, i in zip(axes, range(3)):
-        s = pd.Series(load_[i], index=cols).sort_values()
-        ax.barh(range(len(s)), s.values,
-                color=["#f47230" if x < 0 else "#257de0" for x in s.values],
-                edgecolor="black", lw=0.5)
-        ax.set_yticks(range(len(s)))
-        ax.set_yticklabels(s.index, fontsize=7)
-        ax.axvline(0, color="black", lw=0.8)
-        ax.set_xlabel(f"loading on PC{i + 1} ({var[i]:.0%})", color=TEXT)
-        style(ax)
-    fig.suptitle("What each axis is made of (z-scored features)",
-                 fontsize=12, color=TEXT, x=0.005, ha="left")
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(a.out / "pca_loadings.png", facecolor="white", dpi=200,
-                bbox_inches="tight")
-    plt.close(fig)
+    for by_abs, name, head in [
+            (False, "pca_loadings.png",
+             "What each axis is made of \u2014 features at opposite ends "
+             "move the wells in opposite directions"),
+            (True, "pca_importance.png",
+             "Which feature dominates each axis \u2014 same numbers, "
+             "ranked by size")]:
+        fig, axes = plt.subplots(1, 3, figsize=(17, 7.5))
+        for ax, i in zip(axes, range(3)):
+            bar_panel(ax, pd.Series(loadings[i], index=cols),
+                      f"loading on PC{i + 1}  ({var[i]:.0%} of the variance)",
+                      by_abs)
+        fig.suptitle(head, fontsize=15, color=TEXT, x=0.005, ha="left")
+        fig.legend(handles=sign_key(), frameon=False, fontsize=12,
+                   labelcolor=TEXT, loc="upper right",
+                   bbox_to_anchor=(0.998, 1.0), ncol=2)
+        fig.tight_layout(rect=(0, 0, 1, 0.93))
+        save(fig, out, name)
 
-    write_interactive_3d(m, scores, var, cols, a.out)
-    print(f"\nwrote pca_scores.png, pca_loadings.png, pca_3d.html to {a.out}")
+    write_interactive_3d(m, scores, var, cols, out)
+    print(f"\nwrote pca_scores.png, pca_loadings.png, pca_importance.png, pca_3d.html to {out}")
     print("  (pca_3d.html opens in any browser -- drag to rotate, scroll to zoom)")
 
 

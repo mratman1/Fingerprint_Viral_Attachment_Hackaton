@@ -47,6 +47,7 @@ Writes out/separation.png and prints the ranked tables.
 """
 import argparse
 import itertools
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -54,44 +55,21 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.lines import Line2D
 
-TEXT, TEXT_2, FAINT = "#191919", "#666666", "#d4d4d4"
-VIRUS = {"Wuhan": "#257de0", "Omicron": "#f47230", "NL63": "#00b894"}
-MARKER = {"Calu-3": "o", "LLC": "^"}
+# The repo runs these with `python3 -I`, which drops the script's own folder
+# from sys.path. Put it back, so `common` resolves -- and only it.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from common import (FAINT, SEED, TEXT, add_common_args, legend_handles, load,
+                    out_dir, save, style, well_scatter, zscore)
+
 N_PERM = 2000
-SEED = 0
-
-
-# <repo>/results/distinguishability/; pass --out to keep runs apart, e.g.
-# --out ../../results/distinguishability/lda_t0_21
-OUT_DEFAULT = Path(__file__).resolve().parents[2] / "results" / "distinguishability"
-
-
-def default_meta(features: Path) -> Path:
-    """The metadata table that belongs to a feature table, beside it.
-
-    features_t0_per_well.csv         -> metadata_t0_per_well.csv
-    features_30min_compact_per_well.csv -> metadata_30min_per_well.csv
-
-    so the same default works for either window and for either feature set,
-    instead of naming the t0 file and silently mismatching at 30min.
-    """
-    return features.parent / (features.name
-                              .replace("features_", "metadata_")
-                              .replace("compact_", ""))
 
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("features", type=Path,
-                   help="per-well feature table (well_id + one column per feature)")
-    p.add_argument("--meta", type=Path, default=None,
-                   help="per-well metadata; default: the metadata table beside the "
-                        "beside the feature table")
-    p.add_argument("--classes", choices=["7", "5"], default="7",
-                   help="7: every arm separate. 5: NL63 active and inactive merged")
+    add_common_args(p, classes=True)
     p.add_argument("--top", type=int, default=12, help="rows to print and plot")
     p.add_argument("--rank", choices=["accuracy", "F", "combo"], default="accuracy",
                    help="accuracy (default): leave-one-well-out, the criterion "
@@ -100,25 +78,7 @@ def parse_args():
                         "axes. combo: the same ratio for the best linear "
                         "combination of the two")
     p.add_argument("--permutations", type=int, default=N_PERM)
-    p.add_argument("--out", type=Path, default=OUT_DEFAULT)
     return p.parse_args()
-
-
-def load(features, meta, classes):
-    f = pd.read_csv(features).set_index("well_id").sort_index()
-    meta = meta or default_meta(features)
-    m = pd.read_csv(meta).set_index("well_id").sort_index()
-    if not f.index.equals(m.index):
-        raise SystemExit("feature and metadata wells do not match")
-    m["combo"] = m.cell_line + " — " + m.condition
-    if classes == "5":
-        m["combo"] = (m.combo.str.replace(" active", "", regex=False)
-                      .str.replace(" inactive", "", regex=False))
-    return f, m
-
-
-def virus_of(condition):
-    return next(v for v in VIRUS if v.lower() in condition.lower())
 
 
 def scatter_matrices(Z, codes, k):
@@ -199,56 +159,25 @@ def pair_scores(B, W, pairs, n, k):
     return F, scale * lam
 
 
-def style(ax):
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
-        ax.spines[s].set_color("black")
-    ax.tick_params(colors="black", labelcolor=TEXT, labelsize=9)
-
-
-def legend_handles(m):
-    seen = {virus_of(c) for c in m.condition}
-    h = [Line2D([], [], ls="", marker="o", ms=9, color=c, label=v)
-         for v, c in VIRUS.items() if v in seen]
-    h += [Line2D([], [], ls="", marker=mk, ms=9, color=TEXT_2, label=c)
-          for c, mk in MARKER.items() if (m.cell_line == c).any()]
-    if m.condition.str.contains("inactive").any():
-        h += [Line2D([], [], ls="", marker="o", ms=9, mfc="white", mec=TEXT_2,
-                     mew=1.8, color="none", label="inactivated")]
-    return h
-
-
 def pair_panel(ax, m, f, pair, title, legend=False):
     """The two features in their own units, one point per well, no projection."""
-    d = m.assign(x=f[pair[0]].values, y=f[pair[1]].values)
-    groups = [d.condition.map(virus_of), d.cell_line,
-              d.condition.str.contains("inactive")]
-    for (virus, cell, inactive), g in d.groupby(groups):
-        c = VIRUS[virus]
-        ax.scatter(g.x, g.y, marker=MARKER[cell], s=110,
-                   facecolor="white" if inactive else c, edgecolor=c,
-                   linewidth=1.8, zorder=3)
-    for combo, g in d.groupby("combo"):
-        ax.annotate(combo.replace(" — ", "\n"), (g.x.mean(), g.y.mean()),
-                    fontsize=7, color=TEXT_2, ha="center", va="top",
-                    xytext=(0, -13), textcoords="offset points")
-    ax.set_xlabel(pair[0], color=TEXT, fontsize=9)
-    ax.set_ylabel(pair[1], color=TEXT, fontsize=9)
+    V = f[list(pair)].values
+    well_scatter(ax, m, V, 0, 1, pair[0], pair[1], s=110,
+                 origin=False, equal=False)
+    ax.xaxis.label.set_size(9)
+    ax.yaxis.label.set_size(9)
     ax.set_title(title, fontsize=10, loc="left", color=TEXT)
     if legend:
         ax.legend(handles=legend_handles(m), frameon=False, fontsize=8,
                   labelcolor=TEXT, loc="best")
-    style(ax)
 
 
 def main():
     a = parse_args()
-    a.out.mkdir(parents=True, exist_ok=True)
     f, m = load(a.features, a.meta, a.classes)
     cols = list(f.columns)
-    X = f.values.astype(float)
-    Z = (X - X.mean(0)) / X.std(0, ddof=1)   # label-free, so no leak into the test
+    out = out_dir(a.out, len(cols))
+    Z = zscore(f.values.astype(float))   # label-free, so no leak into the test
     classes = list(pd.unique(m.combo))
     codes = np.array([classes.index(v) for v in m.combo])
     n, k, p = len(codes), len(classes), len(cols)
@@ -338,17 +267,14 @@ def main():
           f"accuracy {byC.loo_accuracy[0]:.3f}")
 
     fig = plt.figure(figsize=(14.5, 11.5))
-    gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.35], hspace=0.25, wspace=0.25)
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.3], hspace=0.22, wspace=0.2)
 
     wB = (best.feature_1[0], best.feature_2[0])
     pair_panel(fig.add_subplot(gs[0, 0]), m, f, wB,
                f"Best pair by {a.rank}: {best.loo_accuracy[0]:.0%} of wells placed "
                f"correctly when held out (F = {best.F[0]:.1f})", legend=True)
-    pair_panel(fig.add_subplot(gs[0, 1]), m, f, w1,
-               f"Highest between/within F = {byF.F[0]:.1f}, yet only "
-               f"{byF.loo_accuracy[0]:.0%} correct \u2014 one stretched diagonal")
 
-    ax = fig.add_subplot(gs[1, 0])
+    ax = fig.add_subplot(gs[1, :])
     top = best.head(a.top).iloc[::-1]
     lab = [f"{r.feature_1}\n+ {r.feature_2}" for r in top.itertuples()]
     bar = {"accuracy": top.loo_accuracy, "F": top.separation_ratio,
@@ -359,7 +285,7 @@ def main():
     ax.barh(range(len(top)), bar, color="#257de0", edgecolor="black", lw=0.5)
     ax.axvline(cut, color="#f47230", lw=1.5, ls=(0, (4, 3)))
     ax.set_yticks(range(len(top)))
-    ax.set_yticklabels(lab, fontsize=7)
+    ax.set_yticklabels(lab, fontsize=8)
     ax.set_ylim(-0.7, len(top) - 0.2)
     ax.set_xlabel({"accuracy": "leave-one-well-out accuracy",
                    "F": "separation ratio  \u221aF  (between-condition SD / "
@@ -371,7 +297,7 @@ def main():
                 fontsize=7.5, color="#f47230", ha="center", va="bottom")
     style(ax)
 
-    ax = fig.add_subplot(gs[1, 1])
+    ax = fig.add_subplot(gs[0, 1])
     nullv = {"accuracy": maxA, "F": maxF, "combo": maxFc}[a.rank]
     obs = {"accuracy": best.loo_accuracy[0], "F": byF.F[0],
            "combo": byC.F_best_combo[0]}[a.rank]
@@ -388,13 +314,10 @@ def main():
     ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
     style(ax)
 
-    fig.suptitle(f"Best feature pair, ranked by {a.rank} — "
-                 f"{k} conditions, {n} wells, {len(pairs)} pairs searched",
-                 fontsize=12.5, color=TEXT, x=0.005, ha="left")
-    fig.savefig(a.out / "separation.png", facecolor="white", dpi=200,
-                bbox_inches="tight")
-    plt.close(fig)
-    print(f"\nwrote separation.png to {a.out}")
+    save(fig, out, "separation.png",
+         f"Best feature pair, ranked by {a.rank} — {k} conditions, "
+         f"{n} wells, {len(pairs)} pairs searched", title_size=12.5)
+    print(f"\nwrote separation.png to {out}")
 
 
 if __name__ == "__main__":

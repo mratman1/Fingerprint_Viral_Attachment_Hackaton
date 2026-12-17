@@ -242,6 +242,8 @@ __marimo__/
 # Generated analysis outputs (regenerate with the scripts in code/)
 *.png
 *.csv
+# (also holds pca_3d.html, which the *.png rule above misses)
+/results/feature_analysis/
 
 # ...except the per-well tables, which ARE the deliverable, and the one figure
 # docs/ embeds (added with `git add -f`)

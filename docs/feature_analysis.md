@@ -1,9 +1,9 @@
 # Distinguishability: PCA, LDA and the feature-pair search
 
-How `code/distinguishability/` asks whether the per-well fingerprints separate the
+How `code/feature_analysis/` asks whether the per-well fingerprints separate the
 conditions, and what each of the three answers is worth. Run instructions are in the
 [root README](../README.md); the numbers for the t0 window are in
-[`results/distinguishability_t0.md`](../results/distinguishability_t0.md).
+[`results/feature_analysis_t0.md`](../results/feature_analysis_t0.md).
 
 All three read a per-well feature table from `results/<window>/` and the metadata
 table beside it, joined on `well_id`. The unit is the **well**: 23 at t0, 12 at 30 min.
